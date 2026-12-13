@@ -27,7 +27,7 @@ public struct AppKitViewContent<V: NSView>: StoryContent {
             // NSNib raises an Objective-C exception (not nil) for a missing nib on current macOS,
             // which Swift cannot catch, so the resource is checked first.
             guard bundle.url(forResource: name, withExtension: "nib") != nil, let nib = NSNib(nibNamed: name, bundle: bundle) else {
-                throw HostError.missingResource("\(name).nib in \(bundle.bundleURL.lastPathComponent)")
+                throw HostError.missing(name, compiled: "nib", source: "xib", in: bundle)
             }
             var objects: NSArray?
             guard nib.instantiate(withOwner: nil, topLevelObjects: &objects), let view = objects?.compactMap({ $0 as? V }).first else {
@@ -91,7 +91,7 @@ public struct AppKitControllerContent<C: NSViewController>: StoryContent {
 /// Confirms a compiled storyboard exists and lists `identifier` among its scenes.
 func checkStoryboard(_ name: String, identifier: String, bundle: Bundle, key: String) throws {
     guard let url = bundle.url(forResource: name, withExtension: "storyboardc") else {
-        throw HostError.missingResource("\(name).storyboardc in \(bundle.bundleURL.lastPathComponent)")
+        throw HostError.missing(name, compiled: "storyboardc", source: "storyboard", in: bundle)
     }
     let info = NSDictionary(contentsOf: url.appendingPathComponent("Info.plist"))
     guard let scenes = info?[key] as? [String: Any], scenes[identifier] != nil else {
@@ -103,6 +103,16 @@ enum HostError: Error, CustomStringConvertible {
     case missingResource(String)
     var description: String {
         switch self { case .missingResource(let what): "Missing resource: \(what)" }
+    }
+
+    /// A compiled Interface Builder file is missing. When the source file sits in the bundle
+    /// instead, SwiftPM's native build system copied it as it is (before Swift 6.4 that is the
+    /// default for `swift build`), and the fix is a build that compiles it, not a new file.
+    static func missing(_ name: String, compiled: String, source: String, in bundle: Bundle) -> HostError {
+        let where_ = bundle.bundleURL.lastPathComponent
+        guard bundle.url(forResource: name, withExtension: source) != nil else { return .missingResource("\(name).\(compiled) in \(where_)") }
+        return .missingResource("\(name).\(compiled) in \(where_): \(name).\(source) was copied without being compiled. "
+            + "Build with Swift Build (the default from Swift 6.4, or swift build --build-system swiftbuild) or with Xcode")
     }
 }
 

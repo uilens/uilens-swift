@@ -27,7 +27,8 @@ struct SnapshotTests {
     @Test(.stories("design-system/button--app-kit"))
     func appKitButton() throws { try snapshots.verify("design-system/button--app-kit") }
 
-    @Test(.stories("design-system/notice--default"))
+    @Test(.stories("design-system/notice--default"),
+          .enabled(if: InterfaceBuilder.compiled("NoticeView", "nib"), InterfaceBuilder.reason))
     func xibNotice() throws { try snapshots.verify("design-system/notice--default") }
     #endif
 }

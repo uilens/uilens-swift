@@ -248,3 +248,19 @@ struct ManagerStateTests {
         #expect(CanvasView.scale(settings: s, viewport: nil, content: CGSize(width: 10, height: 10), canvas: .zero, backingScale: 2) == 1.5)
     }
 }
+
+#if os(macOS)
+@Suite struct InterfaceBuilderErrorTests {
+    @Test func anUncompiledSourceFileSaysHowToFixTheBuild() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data().write(to: folder.appendingPathComponent("Notice.xib"))
+        let bundle = try #require(Bundle(url: folder))
+        let copied = HostError.missing("Notice", compiled: "nib", source: "xib", in: bundle).description
+        #expect(copied.contains("Notice.xib was copied without being compiled"))
+        let absent = HostError.missing("Other", compiled: "nib", source: "xib", in: bundle).description
+        #expect(absent == "Missing resource: Other.nib in \(folder.lastPathComponent)")
+    }
+}
+#endif

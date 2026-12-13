@@ -191,6 +191,7 @@ import UILensTesting
 - `other` types are listed but cannot be edited.
 - A property that only takes effect at init needs **New instance** in the toolbar, and that instance's state is lost.
 - Render time is measured to the next run-loop turn after the change is committed. This is close to the next frame, not a GPU timestamp.
+- AppKit XIB and storyboard stories in a SwiftPM package need a build that compiles them: Swift Build (the default from Swift 6.4, or `swift build --build-system swiftbuild`) or Xcode. SwiftPM's older native build system copies them uncompiled; the story then says so instead of crashing, and the sample's tests that need them report skipped.
 - Snapshot goldens exist for macOS 27 and iOS 27 (iPhone Duo) only; other OS versions report the snapshot tests as skipped until goldens are recorded there.
 - On iPhone the canvas pans only through its position setting: a plain drag would take touches from the story's own controls.
 - iPadOS is checked on the unfolded iPhone Duo (regular width). The installed iOS 27.1 runtime offers no iPad device.

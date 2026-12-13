@@ -68,7 +68,8 @@ struct StoriesTests {
         #expect(!button.isEnabled)
     }
 
-    @Test func nibStoryLoadsThroughTheNativeLoader() throws {
+    @Test(.enabled(if: InterfaceBuilder.compiled("NoticeView", "nib"), InterfaceBuilder.reason))
+    func nibStoryLoadsThroughTheNativeLoader() throws {
         let state = ManagerState(registry: registry)
         state.selected = try StoryId("design-system/notice--default")
         let instance = try #require(state.current)
@@ -82,7 +83,8 @@ struct StoriesTests {
         #expect(notice.messageLabel.stringValue == "Changed live")
     }
 
-    @Test func storyboardSceneLoadsByIdentifier() throws {
+    @Test(.enabled(if: InterfaceBuilder.compiled("ContactForm", "storyboardc"), InterfaceBuilder.reason))
+    func storyboardSceneLoadsByIdentifier() throws {
         let state = ManagerState(registry: registry)
         state.selected = try StoryId("design-system/welcome--default")
         let instance = try #require(state.current)
@@ -156,5 +158,17 @@ extension NSView {
         subviews.flatMap { ($0 as? T).map { [$0] } ?? [] + $0.allSubviews(of: type) }
     }
     func firstSubview<T: NSView>(of type: T.Type) -> T? { allSubviews(of: type).first }
+}
+#endif
+
+#if os(macOS)
+/// SwiftPM's native build system (the default before Swift 6.4) copies .xib and .storyboard files
+/// without compiling them; those stories then show a "copied without being compiled" error, which
+/// `missingNibShowsAnErrorInsteadOfCrashing` covers. Swift Build and Xcode compile them.
+enum InterfaceBuilder {
+    static let reason: Comment = "Interface Builder files were not compiled by this build system"
+    static func compiled(_ name: String, _ ext: String) -> Bool {
+        DesignSystemAppKitResources.bundle.url(forResource: name, withExtension: ext) != nil
+    }
 }
 #endif
