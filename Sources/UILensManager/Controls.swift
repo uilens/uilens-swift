@@ -102,7 +102,9 @@ struct SelectControl: View {
     let selected: String
     let pick: @MainActor @Sendable (String) -> Void
     var body: some View {
-        let binding = Binding(get: { selected }, set: pick)
+        // A closure, not `pick` itself: converting the function value to Binding's
+        // @isolated(any) setter crashes Swift 6.3 in IRGen.
+        let binding = Binding(get: { selected }, set: { pick($0) })
         if options.count <= 3 {
             Picker("", selection: binding) { ForEach(options, id: \.self) { Text($0).tag($0) } }.pickerStyle(.segmented).labelsHidden()
         } else {
