@@ -1,0 +1,5 @@
+[tools]
+# Generates Samples/DesignSystem/iOS/DesignSystemCatalogiOS.xcodeproj from project.yml.
+"aqua:yonaskolb/XcodeGen" = "2.48.0"
+# Generates .github/workflows/ci.yml from ci/workflow.cue (scripts/gen-ci.sh).
+"aqua:cue-lang/cue" = "0.18.0"

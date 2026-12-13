@@ -1,0 +1,57 @@
+# Generated from ci/workflow.cue by scripts/gen-ci.sh. Do not edit.
+name: CI
+"on":
+  push:
+    branches:
+      - main
+  pull_request: {}
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  generated:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - name: Workflow matches ci/workflow.cue
+        run: scripts/gen-ci.sh && test -z "$(git status --porcelain .github/workflows/ci.yml)"
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - name: Package tests
+        run: swift test
+      - name: Sample stories and snapshot tests
+        run: swift run uilens test --package Samples/DesignSystem/Stories
+      - name: Release build carries no UILens code
+        run: scripts/check-release-isolation.sh
+      - name: Hot reload end to end
+        run: scripts/e2e-reload.sh
+      - name: Upload snapshot artifacts
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-snapshots
+          path: .uilens/artifacts
+          if-no-files-found: ignore
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - name: Catalog, UIKit and snapshot tests on a simulator
+        run: scripts/ios-test.sh
+      - name: Upload snapshot artifacts
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-snapshots
+          path: .uilens/artifacts
+          if-no-files-found: ignore
