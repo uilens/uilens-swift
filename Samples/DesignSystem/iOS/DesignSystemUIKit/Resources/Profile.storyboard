@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="23504" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES">
+    <dependencies>
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23506"/>
+        <capability name="Safe area layout guides" minToolsVersion="9.0"/>
+        <capability name="System colors in document resources" minToolsVersion="11.0"/>
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
+    </dependencies>
+    <scenes>
+        <scene sceneID="s1">
+            <objects>
+                <viewController storyboardIdentifier="Profile" id="vc1" customClass="ProfileViewController" customModule="DesignSystemUIKit" customModuleProvider="target" sceneMemberID="viewController">
+                    <view key="view" contentMode="scaleToFill" id="root">
+                        <rect key="frame" x="0.0" y="0.0" width="375" height="260"/>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <subviews>
+                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="person.crop.circle.fill" catalog="system" translatesAutoresizingMaskIntoConstraints="NO" id="avatar">
+                                <rect key="frame" x="155.5" y="24" width="64" height="64"/>
+                                <color key="tintColor" systemColor="systemIndigoColor"/>
+                            </imageView>
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" text="Name" textAlignment="center" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="name">
+                                <rect key="frame" x="20" y="100" width="335" height="26"/>
+                                <fontDescription key="fontDescription" style="UICTFontTextStyleTitle2"/>
+                                <color key="textColor" systemColor="labelColor"/>
+                                <nil key="highlightedColor"/>
+                            </label>
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" text="Bio" textAlignment="center" lineBreakMode="wordWrap" numberOfLines="0" baselineAdjustment="alignBaselines" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="bio">
+                                <rect key="frame" x="20" y="132" width="335" height="20"/>
+                                <fontDescription key="fontDescription" style="UICTFontTextStyleBody"/>
+                                <color key="textColor" systemColor="secondaryLabelColor"/>
+                                <nil key="highlightedColor"/>
+                            </label>
+                            <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="follow">
+                                <rect key="frame" x="137.5" y="172" width="100" height="44"/>
+                                <accessibility key="accessibilityConfiguration" identifier="profile.follow"/>
+                                <constraints>
+                                    <constraint firstAttribute="width" relation="greaterThanOrEqual" constant="100" id="fw"/>
+                                    <constraint firstAttribute="height" relation="greaterThanOrEqual" constant="44" id="fh"/>
+                                </constraints>
+                                <buttonConfiguration key="configuration" style="filled" title="Follow" cornerStyle="capsule"/>
+                                <connections>
+                                    <action selector="toggleFollow:" destination="vc1" eventType="touchUpInside" id="act"/>
+                                </connections>
+                            </button>
+                        </subviews>
+                        <viewLayoutGuide key="safeArea" id="safe"/>
+                        <color key="backgroundColor" systemColor="systemBackgroundColor"/>
+                        <constraints>
+                            <constraint firstItem="avatar" firstAttribute="top" secondItem="safe" secondAttribute="top" constant="24" id="c1"/>
+                            <constraint firstItem="avatar" firstAttribute="centerX" secondItem="root" secondAttribute="centerX" id="c2"/>
+                            <constraint firstItem="avatar" firstAttribute="width" constant="64" id="c3"/>
+                            <constraint firstItem="avatar" firstAttribute="height" constant="64" id="c4"/>
+                            <constraint firstItem="name" firstAttribute="top" secondItem="avatar" secondAttribute="bottom" constant="12" id="c5"/>
+                            <constraint firstItem="name" firstAttribute="leading" secondItem="safe" secondAttribute="leading" constant="20" id="c6"/>
+                            <constraint firstItem="safe" firstAttribute="trailing" secondItem="name" secondAttribute="trailing" constant="20" id="c7"/>
+                            <constraint firstItem="bio" firstAttribute="top" secondItem="name" secondAttribute="bottom" constant="6" id="c8"/>
+                            <constraint firstItem="bio" firstAttribute="leading" secondItem="name" secondAttribute="leading" id="c9"/>
+                            <constraint firstItem="bio" firstAttribute="trailing" secondItem="name" secondAttribute="trailing" id="c10"/>
+                            <constraint firstItem="follow" firstAttribute="top" secondItem="bio" secondAttribute="bottom" constant="20" id="c11"/>
+                            <constraint firstItem="follow" firstAttribute="centerX" secondItem="root" secondAttribute="centerX" id="c12"/>
+                            <constraint firstItem="safe" firstAttribute="bottom" relation="greaterThanOrEqual" secondItem="follow" secondAttribute="bottom" constant="24" id="c13"/>
+                        </constraints>
+                    </view>
+                    <connections>
+                        <outlet property="bioLabel" destination="bio" id="o2"/>
+                        <outlet property="followButton" destination="follow" id="o3"/>
+                        <outlet property="nameLabel" destination="name" id="o1"/>
+                    </connections>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="fr1" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder"/>
+            </objects>
+        </scene>
+    </scenes>
+    <resources>
+        <image name="person.crop.circle.fill" catalog="system" width="128" height="121"/>
+        <systemColor name="labelColor">
+            <color white="0.0" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+        </systemColor>
+        <systemColor name="secondaryLabelColor">
+            <color red="0.23529411759999999" green="0.23529411759999999" blue="0.26274509800000001" alpha="0.59999999999999998" colorSpace="custom" customColorSpace="sRGB"/>
+        </systemColor>
+        <systemColor name="systemBackgroundColor">
+            <color white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+        </systemColor>
+        <systemColor name="systemIndigoColor">
+            <color red="0.34509803919999998" green="0.33725490200000002" blue="0.83921568629999999" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+        </systemColor>
+    </resources>
+</document>

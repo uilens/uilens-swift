@@ -1,0 +1,15 @@
+{
+  "originHash" : "140b708f63cff32a7a376d62ef5e84fbffafe24e6cd3186570d8b5e772f801f0",
+  "pins" : [
+    {
+      "identity" : "pixel-diff",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/pyrlyn/pixel-diff",
+      "state" : {
+        "revision" : "dcb65afd6e582f404f9bf49e5c5b1d123b167141",
+        "version" : "0.1.1"
+      }
+    }
+  ],
+  "version" : 3
+}

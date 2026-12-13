@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.Cocoa.Storyboard.XIB" version="3.0" toolsVersion="22505" targetRuntime="MacOSX.Cocoa" propertyAccessControl="none" useAutolayout="YES">
+    <dependencies>
+        <plugIn identifier="com.apple.InterfaceBuilder.CocoaPlugin" version="22505"/>
+    </dependencies>
+    <scenes>
+        <scene sceneID="s1">
+            <objects>
+                <viewController storyboardIdentifier="Welcome" id="vc1" customClass="WelcomeViewController" customModule="DesignSystemAppKit" sceneMemberID="viewController">
+                    <view key="view" id="root">
+                        <rect key="frame" x="0.0" y="0.0" width="320" height="120"/>
+                        <subviews>
+                            <textField verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="greet">
+                                <rect key="frame" x="18" y="70" width="284" height="24"/>
+                                <textFieldCell key="cell" lineBreakMode="truncatingTail" title="Welcome" id="greetCell">
+                                    <font key="font" metaFont="systemBold" size="20"/>
+                                    <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+                                    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+                                </textFieldCell>
+                            </textField>
+                            <button verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="go">
+                                <rect key="frame" x="13" y="13" width="120" height="32"/>
+                                <buttonCell key="cell" type="push" title="Get started" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="goCell">
+                                    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+                                    <font key="font" metaFont="system"/>
+                                </buttonCell>
+                                <connections>
+                                    <action selector="start:" target="vc1" id="act"/>
+                                </connections>
+                            </button>
+                        </subviews>
+                        <constraints>
+                            <constraint firstAttribute="width" constant="320" id="w"/>
+                            <constraint firstAttribute="height" constant="120" id="h"/>
+                            <constraint firstItem="greet" firstAttribute="leading" secondItem="root" secondAttribute="leading" constant="20" id="c1"/>
+                            <constraint firstItem="greet" firstAttribute="top" secondItem="root" secondAttribute="top" constant="26" id="c2"/>
+                            <constraint firstItem="go" firstAttribute="leading" secondItem="greet" secondAttribute="leading" id="c3"/>
+                            <constraint firstAttribute="bottom" secondItem="go" secondAttribute="bottom" constant="20" id="c4"/>
+                        </constraints>
+                    </view>
+                    <connections>
+                        <outlet property="greetingLabel" destination="greet" id="o1"/>
+                        <outlet property="startButton" destination="go" id="o2"/>
+                    </connections>
+                </viewController>
+                <customObject id="fr1" userLabel="First Responder" customClass="NSResponder" sceneMemberID="firstResponder"/>
+            </objects>
+        </scene>
+    </scenes>
+</document>
