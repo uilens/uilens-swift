@@ -14,6 +14,8 @@ public struct HostBuildOutcome: Sendable {
     public var command: String
     /// The build was skipped because the cache key matched and the artifact is still there.
     public var reused: Bool
+    /// The build stopped because it may not download packages; see ``HostBuilder/resolves``.
+    public var needsDownload = false
     public init(artifact: HostArtifact?, result: CommandResult, diagnostics: [ReloadStatus.Diagnostic], command: String, reused: Bool) {
         (self.artifact, self.result, self.diagnostics, self.command, self.reused) = (artifact, result, diagnostics, command, reused)
     }
@@ -29,6 +31,9 @@ public struct HostBuilder: ProjectHostBuilding {
     public let project: Project
     /// Simulator to build for and launch on; only an iOS host needs one.
     public var simulator: String?
+    /// Allows downloading packages the project depends on. Without it a build that needs one fails
+    /// and names it.
+    public var resolves = false
     public init(project: Project, simulator: String? = nil) { (self.project, self.simulator) = (project, simulator) }
 
     public func build(configuration: HostProcess.Configuration = .debug, onLine: (@Sendable (String) -> Void)? = nil) async -> HostBuildOutcome {
