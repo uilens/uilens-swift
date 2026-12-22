@@ -24,6 +24,12 @@ final class ProjectSession: Identifiable {
             builder.resolves = $2
             return builder
         }
+        var tests: @Sendable (Project, _ simulator: String?, _ mayDownload: Bool) async throws(ProjectError) -> HostTests = { project, simulator, mayDownload throws(ProjectError) in
+            var builder = UILensProject.HostBuilder(project: project, simulator: simulator)
+            builder.resolves = mayDownload
+            // A companion simulator, so that a test run does not quit the preview.
+            return try await builder.tests(companion: true)
+        }
         /// Asked for every launch: the project moves to other commits, and Xcode gets updated, while
         /// the desktop is open.
         var facts: @Sendable (Project) async -> (toolchain: String?, commit: String?) = { project in
@@ -54,6 +60,8 @@ final class ProjectSession: Identifiable {
     /// The last lines of the running build.
     private(set) var buildOutput: [String] = []
     private(set) var isTesting = false
+    /// As ``missingPackages``, for the tests: they are built apart from the host.
+    private(set) var missingTestPackages: String?
     private(set) var isBuilding = false
     /// The last build was stopped by the person, and nothing has been built since.
     private(set) var isCancelled = false
@@ -169,8 +177,7 @@ final class ProjectSession: Identifiable {
             // The watcher stops a build by cancelling the task this runs in.
             isCancelled = Task.isCancelled
             if outcome.needsDownload, !isCancelled {
-                // The last line is advice for people at a terminal; here there is a button.
-                missingPackages = outcome.result.output.split(separator: "\n").filter { !$0.contains("uilens build --resolve") }.suffix(20).map { $0.prefix(300) }.joined(separator: "\n")
+                missingPackages = Self.packages(in: outcome.result.output)
             }
             // Without an artifact there is nothing to launch, whatever the exit status says.
             return outcome.result.succeeded ? CommandResult(status: 1, output: "The build produced no preview host. " + outcome.result.output, millis: outcome.result.millis) : outcome.result
@@ -361,34 +368,28 @@ final class ProjectSession: Identifiable {
     // MARK: Tests
 
     /// Finds the tests, which builds them, and from then on runs what the panel asks for.
-    func findTests() {
-        guard tests == nil, !isStopped, let watcher else { return }
-        do throws(ProjectError) {
-            let (source, options) = try testSource()
-            // A gate of its own: a long test run must not hold up a build of the host.
-            let server = TestServer(source: source, options: options, gate: BuildGate(), directory: { [directory] in directory }, generation: { await watcher.generation }, log: { _ in })
-            tests = server
-            isTesting = true
-            Task { await server.start() }
-        } catch { problem = error.message }
+    func findTests(downloading: Bool = false) {
+        guard tests == nil, !isTesting, !isStopped, let watcher else { return }
+        (isTesting, missingTestPackages, problem) = (true, nil, nil)
+        Task {
+            do throws(ProjectError) {
+                let found = try await tools.tests(project, simulator, downloading)
+                guard !isStopped else { return }
+                // A gate of its own: a long test run must not hold up a build of the host.
+                let server = TestServer(source: found.source, options: RunOptions(goldens: found.goldens, artifacts: directory.appendingPathComponent("artifacts")), gate: BuildGate(),
+                                        directory: { [directory] in directory }, generation: { await watcher.generation }, log: { _ in })
+                tests = server
+                await server.start()
+            } catch {
+                isTesting = false
+                if error.needsDownload { missingTestPackages = Self.packages(in: error.message) } else { problem = error.message }
+            }
+        }
     }
 
-    private func testSource() throws(ProjectError) -> (any TestSource, RunOptions) {
-        let source: any TestSource, home: URL
-        switch project.config.host {
-        case .swiftPM(let package, _):
-            home = try project.resolve(package)
-            source = SwiftPMTests(package: home)
-        case .xcode(let container, let scheme, let platform, _, _):
-            guard platform == .iOS, let simulator else { throw ProjectError(platform == .iOS ? "Choose a simulator first." : "Tests of a macOS Xcode scheme do not run here yet.") }
-            let url = try project.resolve(container)
-            home = url.deletingLastPathComponent()
-            // A companion simulator, so that a test run does not quit the preview.
-            source = XcodeTests(project: url, scheme: scheme, simulator: simulator, derivedData: directory.appendingPathComponent("tests-DerivedData"), companion: true)
-        }
-        var goldens = home.appendingPathComponent("Goldens")
-        if let named = project.config.goldens { goldens = try project.resolve(named) }
-        return (source, RunOptions(goldens: goldens, artifacts: directory.appendingPathComponent("artifacts")))
+    /// The last line is advice for people at a terminal; here there is a button.
+    private static func packages(in message: String) -> String {
+        message.split(separator: "\n").filter { !$0.contains(" --resolve") }.suffix(20).map { $0.prefix(300) }.joined(separator: "\n")
     }
 
     // MARK: Profiling

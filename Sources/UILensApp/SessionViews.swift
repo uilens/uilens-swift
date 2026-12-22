@@ -149,9 +149,12 @@ struct FindTestsView: View {
         ContentUnavailableView {
             Label(session.isTesting ? "Finding tests…" : "Tests", systemImage: "checklist")
         } description: {
-            Text(session.isTesting ? "The tests are being built." : "Finding the tests of this project builds them. Nothing runs until you choose it.")
+            Text(session.isTesting ? "The tests are being built." : session.missingTestPackages ?? "Finding the tests of this project builds them. Nothing runs until you choose it.")
         } actions: {
             if session.isTesting { ProgressView().controlSize(.small) }
+            else if session.missingTestPackages != nil {
+                Button("Download Packages") { session.findTests(downloading: true) }.accessibilityIdentifier("uilens.tests.download")
+            }
             else { Button("Find Tests") { session.findTests() }.accessibilityIdentifier("uilens.tests.find") }
         }
     }

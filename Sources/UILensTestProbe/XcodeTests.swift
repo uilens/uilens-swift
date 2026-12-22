@@ -11,6 +11,8 @@ public struct XcodeTests: TestSource {
     public let project: URL
     public let scheme: String
     public let derivedData: URL
+    /// More `xcodebuild` options, such as one that forbids resolving packages again.
+    public var options: [String] = []
     private let known = KnownTests()
     /// Nil on the Mac.
     private let device: TestDevice?
@@ -34,7 +36,7 @@ public struct XcodeTests: TestSource {
     private func common() async throws -> [String] {
         let destination: XcodeDestination = if let device { .simulator(udid: try await device.udid()) } else { .mac }
         return ["xcodebuild"] + xcodeContainerArguments(project) + ["-scheme", scheme, "-destination", destination.argument,
-                                                                    "-derivedDataPath", derivedData.path]
+                                                                    "-derivedDataPath", derivedData.path] + options
     }
 
     public func discover() async throws -> [TestNode] {

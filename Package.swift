@@ -46,7 +46,7 @@ let package = Package(
         // The preview host scene a project's development-only target opens.
         .target(name: "UILensPreview", dependencies: ["UILensCore", "UILensRuntime", "UILensProtocol", "UILensTransport", "UILensProfiler"]),
         // `uilens.json`, project detection, onboarding plan, host builds and their cache.
-        .target(name: "UILensProject", dependencies: ["UILensCore", "UILensProtocol", "UILensWatch"]),
+        .target(name: "UILensProject", dependencies: ["UILensCore", "UILensProtocol", "UILensWatch", "UILensTestProbe"]),
         .executableTarget(name: "UILensApp", dependencies: [
             "UILensCore", "UILensRuntime", "UILensManager", "UILensDesktop", "UILensProtocol", "UILensTransport", "UILensProfile", "UILensProject", "UILensWatch", "UILensTestProbe",
         ]),

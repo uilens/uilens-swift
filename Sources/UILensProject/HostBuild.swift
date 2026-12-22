@@ -107,12 +107,7 @@ public struct HostBuilder: ProjectHostBuilding {
         if previous?.inputs.dependencies != before.dependencies || !build.isResolved {
             let found = try await dependencies()
             packages = found.local
-            if !found.remote.isEmpty, !build.isResolved || resolves {
-                guard resolves else {
-                    throw ProjectError("This project depends on packages that are not downloaded yet:\n" + found.remote.map { "  \($0)" }.joined(separator: "\n")
-                        + "\nTo download them, run: uilens build --resolve", needsDownload: true)
-                }
-                let resolved = await Command.run(build.resolve, onLine: onLine)
+            if !build.isResolved || resolves, let resolved = try await download(found.remote, for: build, retry: "uilens build --resolve", onLine: onLine) {
                 guard resolved.succeeded else { return failed(resolved, command: build.resolve) }
                 // Resolving writes Package.resolved, which is one of the inputs.
                 before = try inputs(previous?.packages ?? [])
@@ -131,6 +126,16 @@ public struct HostBuilder: ProjectHostBuilding {
         return HostBuildOutcome(artifact: build.artifact(built), result: result, diagnostics: [], command: Self.shell(build.command), reused: false)
     }
 
+    /// Downloads when that is allowed, and otherwise names what is missing. Nil when nothing is remote.
+    func download(_ remote: [String], for build: Prepared, retry: String, onLine: (@Sendable (String) -> Void)?) async throws(ProjectError) -> CommandResult? {
+        guard !remote.isEmpty else { return nil }
+        guard resolves else {
+            throw ProjectError("This project depends on packages that are not downloaded yet:\n" + remote.map { "  \($0)" }.joined(separator: "\n")
+                + "\nTo download them, run: \(retry)", needsDownload: true)
+        }
+        return await Command.run(build.resolve, onLine: onLine)
+    }
+
     private func failed(_ result: CommandResult, command: [String]) -> HostBuildOutcome {
         var result = result, needsDownload = false
         if Task.isCancelled { result.output += "\nCancelled" }
@@ -145,7 +150,13 @@ public struct HostBuilder: ProjectHostBuilding {
 
     // MARK: What to run
 
-    private struct Prepared {
+    var scratch: URL { buildDirectory.appendingPathComponent("build") }
+    var derivedData: URL { buildDirectory.appendingPathComponent("DerivedData") }
+    /// Neither resolves versions again on its own.
+    var packageOptions: [String] { ["--scratch-path", scratch.path, "--disable-automatic-resolution"] + (jobs.map { ["--jobs", "\($0)"] } ?? []) }
+    var xcodeOptions: [String] { ["-onlyUsePackageVersionsFromResolvedFile"] + (jobs.map { ["-jobs", "\($0)"] } ?? []) }
+
+    struct Prepared {
         var platform: ApplePlatform
         var command: [String]
         var resolve: [String]
@@ -155,16 +166,15 @@ public struct HostBuilder: ProjectHostBuilding {
         var locate: (BuildRecord?) async throws(ProjectError) -> URL
     }
 
-    private func prepare(_ configuration: HostProcess.Configuration) throws(ProjectError) -> Prepared {
+    func prepare(_ configuration: HostProcess.Configuration) throws(ProjectError) -> Prepared {
         switch project.config.host {
         case .swiftPM(let path, let product):
             try Self.check(product, "product")
-            let package = try project.resolve(path), scratch = buildDirectory.appendingPathComponent("build")
+            let package = try project.resolve(path), scratch = scratch
             guard FileManager.default.fileExists(atPath: package.appendingPathComponent(SwiftPackage.manifest).path) else { throw ProjectError("\(package.path) has no \(SwiftPackage.manifest). Restore it, or run uilens init after deleting \(ProjectConfig.fileName)") }
             var builder = SwiftPMBuilder(package: package, product: product)
-            builder.options = ["--scratch-path", scratch.path, "--disable-automatic-resolution"]
+            builder.options = packageOptions
             if configuration == .optimized { builder.options += ["--configuration", "release"] }
-            if let jobs { builder.options += ["--jobs", "\(jobs)"] }
             let build = builder
             return Prepared(platform: .macOS, command: build.command, resolve: ["xcrun", "swift", "package", "--package-path", package.path, "--scratch-path", scratch.path, "resolve"],
                             isResolved: FileManager.default.fileExists(atPath: scratch.appendingPathComponent("workspace-state.json").path),
@@ -177,7 +187,7 @@ public struct HostBuilder: ProjectHostBuilding {
             try Self.check(scheme, "scheme")
             if let productName { try Self.check(productName, "productName") }
             guard bundleId.wholeMatch(of: /[A-Za-z0-9][A-Za-z0-9.-]{0,200}/) != nil else { throw ProjectError("\(ProjectConfig.fileName): \"\(bundleId)\" is not a bundle identifier") }
-            let container = try project.resolve(path), derived = buildDirectory.appendingPathComponent("DerivedData")
+            let container = try project.resolve(path), derived = derivedData
             guard ["xcodeproj", "xcworkspace"].contains(container.pathExtension), FileManager.default.fileExists(atPath: container.path) else {
                 throw ProjectError("\(container.path) is not an Xcode project or workspace")
             }
@@ -190,7 +200,7 @@ public struct HostBuilder: ProjectHostBuilding {
             }
             var builder = XcodeBuilder(project: container, scheme: scheme, destination: destination, derivedData: derived)
             builder.configuration = configuration == .optimized ? "Release" : "Debug"
-            builder.options = ["-onlyUsePackageVersionsFromResolvedFile"] + (jobs.map { ["-jobs", "\($0)"] } ?? [])
+            builder.options = xcodeOptions
             let app = builder.app(named: productName), device = simulator ?? ""
             return Prepared(platform: platform, command: builder.command,
                             resolve: ["xcodebuild"] + xcodeContainerArguments(container) + ["-scheme", scheme, "-derivedDataPath", derived.path, "-resolvePackageDependencies"],
@@ -222,7 +232,7 @@ public struct HostBuilder: ProjectHostBuilding {
 
     /// Brings the project's copy of the SDK up to date and returns its hash. A host that takes
     /// UILens from elsewhere gets no copy.
-    private func refreshSDK(_ onLine: (@Sendable (String) -> Void)?) throws(ProjectError) -> String {
+    func refreshSDK(_ onLine: (@Sendable (String) -> Void)?) throws(ProjectError) -> String {
         guard let text = try? String(contentsOf: try hostManifest(), encoding: .utf8), text.contains(PreviewTemplate.sdkPath) else { return "none" }
         let current: BundledSDK
         do throws(ProjectError) { if let sdk { current = sdk } else { current = try BundledSDK.locate() } } catch {

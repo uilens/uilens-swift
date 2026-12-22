@@ -87,6 +87,23 @@ import UILensWatch
         let outcome = await builder.build()
         #expect(outcome.artifact == nil && outcome.needsDownload)
         #expect(outcome.result.output.contains("https://example.invalid/far.git") && outcome.result.output.contains("--resolve"))
+        // `swift test` would fetch it without a word.
+        let refused = await #expect(throws: ProjectError.self) { try await builder.tests() }
+        #expect(refused?.needsDownload == true && refused?.message.contains("https://example.invalid/far.git") == true)
+    }
+
+    @Test func testsRunWithoutWritingIntoTheProject() async throws {
+        let sandbox = try Sandbox()
+        let builder = try Fixture.hosted(in: sandbox)
+        let manifest = try sandbox.read("Kit/UILensPreview/Package.swift"), end = try #require(manifest.range(of: "targets: ["))
+        try sandbox.write(["Kit/UILensPreview/Package.swift": manifest.replacingCharacters(in: end, with: "targets: [.testTarget(name: \"SmokeTests\"), "),
+                           "Kit/UILensPreview/Tests/SmokeTests/T.swift": "import Testing\n@Test func holds() {}\n"])
+        let project = try sandbox.snapshot(of: "Kit")
+        let tests = try await builder.tests()
+        let found = try await tests.source.discover()
+        #expect("\(found)".contains("holds"))
+        #expect(try sandbox.snapshot(of: "Kit") == project, "the tests were built inside the project")
+        #expect(sandbox.exists("cache/tests/build") && tests.goldens.lastPathComponent == "Goldens")
     }
 
     @Test func cancellingStopsTheBuild() async throws {

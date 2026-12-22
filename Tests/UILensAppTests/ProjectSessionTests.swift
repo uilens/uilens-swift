@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import os
 import Testing
 @testable import UILensApp
 import UILensCore
@@ -143,8 +144,8 @@ struct ProjectSessionTests {
         return folder
     }
 
-    private func session(_ shop: Workshop, _ name: String = "App") throws -> ProjectSession {
-        ProjectSession(project: try Project.load(root: folder(name)), stateRoot: state, tools: shop.tools)
+    private func session(_ shop: Workshop, _ name: String = "App", tools: ProjectSession.Tools? = nil) throws -> ProjectSession {
+        ProjectSession(project: try Project.load(root: folder(name)), stateRoot: state, tools: tools ?? shop.tools)
     }
 
     private func eventually(_ what: String, _ condition: () -> Bool) async throws {
@@ -362,6 +363,27 @@ struct ProjectSessionTests {
         session.rebuild()
         try await eventually("asked again") { session.missingPackages != nil }
         #expect(shop.downloads == [false, true, false] && session.hostPhase == .running)
+        await session.stop()
+    }
+
+    @Test func findingTestsDownloadsNothingWithoutAClick() async throws {
+        let shop = Workshop(catalog())
+        defer { try? FileManager.default.removeItem(at: root) }
+        let asked = OSAllocatedUnfairLock(initialState: [Bool]())
+        var tools = shop.tools
+        tools.tests = { _, _, mayDownload throws(ProjectError) in
+            asked.withLock { $0.append(mayDownload) }
+            throw mayDownload ? ProjectError("No network") : ProjectError("Missing:\n  https://example.com/kit\nTo download them, run: uilens test --resolve", needsDownload: true)
+        }
+        let session = try session(shop, tools: tools)
+        session.start()
+        try await eventually("connected") { session.stills[one] != nil }
+        session.findTests()
+        try await eventually("the packages are named") { session.missingTestPackages == "Missing:\n  https://example.com/kit" }
+        #expect(!session.isTesting && session.problem == nil)
+        session.findTests(downloading: true)
+        try await eventually("the reason is shown") { session.problem == "No network" }
+        #expect(!session.isTesting && session.missingTestPackages == nil && asked.withLock { $0 } == [false, true])
         await session.stop()
     }
 
