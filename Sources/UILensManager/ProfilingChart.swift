@@ -39,6 +39,12 @@ struct SampleChart: View {
     /// More dots than this are a smear in a side panel and slow to draw.
     static let limit = 240
 
+    /// Swift Charts traps while it computes the ticks of an axis no Int can hold, and the numbers
+    /// come from a host or a file.
+    static func canDraw(_ samples: [ProfileSample]) -> Bool {
+        samples.allSatisfy { abs($0.value) <= 1e15 && (0...1_000_000_000).contains($0.iteration) }
+    }
+
     /// Keeps the lowest and highest sample of each bucket, so no outlier disappears.
     static func thinned(_ samples: [ProfileSample]) -> [ProfileSample] {
         guard samples.count > limit else { return samples }
@@ -64,7 +70,8 @@ struct SampleChart: View {
                 if let nearest {
                     RuleMark(x: .value("Iteration", nearest.iteration)).lineStyle(StrokeStyle(lineWidth: 1)).foregroundStyle(ManagerColors.borderSubtle)
                 }
-                ForEach(shown, id: \.self) { sample in
+                // By position: a host may send the same sample twice.
+                ForEach(Array(shown.enumerated()), id: \.offset) { _, sample in
                     PointMark(x: .value("Iteration", sample.iteration), y: .value(summary.series.title, sample.value))
                         .symbol { SampleMark(kind: SampleKind(sample), size: shown.count > 60 ? 4 : 8) }
                         .accessibilityLabel("Iteration \(sample.iteration), \(SampleKind(sample).rawValue)")

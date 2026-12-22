@@ -21,9 +21,15 @@ public enum ReportFile {
 
     public static func decode(_ data: Data, name: String = "The report") throws(ProfileFileError) -> ProfileReport {
         try requireSchema(ProfileReport.schemaVersion, data, name: name, what: "profile report")
-        do { return try WireFormat.decoder().decode(ProfileReport.self, from: data) } catch {
+        let report: ProfileReport
+        do { report = try WireFormat.decoder().decode(ProfileReport.self, from: data) } catch {
             throw ProfileFileError("\(name) is not a readable profile report: \(explain(error))")
         }
+        var seen: Set<MetricId> = []
+        if let twice = report.series.first(where: { !seen.insert($0.metric).inserted }) {
+            throw ProfileFileError("\(name) has the metric \"\(twice.metric)\" twice, so it is unclear which one counts")
+        }
+        return report
     }
 
     /// The size is checked before the bytes are read, so a wrong pick cannot fill the memory.

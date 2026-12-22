@@ -55,7 +55,7 @@ import AppKit
 /// Instruments cannot be driven through public API; UILens only opens it and says what to look for.
 @MainActor
 enum Instruments {
-    static let subsystem = "UILens", category = "Profiling"
+    static let subsystem = "UILens", track = "Points of Interest"
     static var application: URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.dt.Instruments") }
 
     static func open(_ url: URL) async -> String? {

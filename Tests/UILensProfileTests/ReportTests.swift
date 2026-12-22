@@ -92,6 +92,17 @@ import UILensProtocol
         #expect(scale.text(3 * 1_048_576) == "3.00 MB" && scale.number(1000) == "0.00")
         #expect(MetricUnit.count.text(3) == "3" && MetricUnit.milliseconds.text(-1.5, signed: true) == "-1.50 ms")
     }
+    @Test func theFirstOfARepeatedMetricCounts() {
+        let twice = Fixture.report([Fixture.series(Fixture.mount, "First", .milliseconds, [1]), Fixture.series(Fixture.mount, "Second", .milliseconds, [2])])
+        #expect(twice.summaries.map(\.series.title) == ["First"])
+        let comparison = ProfileComparison(baseline: twice, candidate: twice)
+        #expect(comparison.changes.map(\.baseline?.p50) == [1] && comparison.changes.map(\.candidate?.p50) == [1])
+    }
+    @Test func aClockNoIntHoldsIsStillCompared() {
+        var environment = StoryEnvironment(); environment.now = Date(timeIntervalSince1970: 1e300)
+        let odd = Fixture.report([], selection: Selection(story: Fixture.story, environment: environment))
+        #expect(ProfileComparison(baseline: Fixture.report([]), candidate: odd).warnings.map(\.what) == ["Environment"])
+    }
     @Test func aRepeatedMetricCountsOnce() {
         let s = Fixture.series(Fixture.mount, "Mount", .milliseconds, [1])
         #expect(Fixture.report([s, s]).summaries.count == 1)
@@ -160,6 +171,11 @@ import UILensProtocol
         for text in ["", "[]", "{}", "not json", #"{"schemaVersion": 1}"#] {
             #expect(throws: ProfileFileError.self) { try ReportFile.decode(Data(text.utf8)) }
         }
+    }
+    @Test func aMetricGivenTwiceIsRefused() throws {
+        let s = Fixture.series(Fixture.mount, "Mount", .milliseconds, [1])
+        let data = try ReportFile.json(Fixture.report([s, s]))
+        #expect(throws: ProfileFileError("twice.json has the metric \"mount\" twice, so it is unclear which one counts")) { try ReportFile.decode(data, name: "twice.json") }
     }
     @Test func sizeAndKindAreCheckedBeforeReading() throws {
         let folder = try TemporaryFolder()

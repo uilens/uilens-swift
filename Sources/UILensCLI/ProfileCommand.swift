@@ -15,7 +15,7 @@ func profileCommand(_ arguments: ArraySlice<String>) {
     do {
         let asked = try ProfileArguments(Array(arguments))
         let project = try Project.load(root: absolute(asked.projectDirectory))
-        let job = try ProfileJob(asked) { print($0); fflush(stdout) }
+        let job = try ProfileJob(asked, warn: { FileHandle.standardError.write(Data("\($0)\n".utf8)) }) { print($0); fflush(stdout) }
         let work = Task {
             exit(await job.run {
                 log("Building \(project.config.name) (\(asked.release ? "optimized" : "debug"))")

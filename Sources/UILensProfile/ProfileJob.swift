@@ -88,12 +88,14 @@ public struct ProfileJob: Sendable {
     let catalogTimeout: Duration
     let grace: Duration
     let print: @Sendable (String) -> Void
+    /// For what a script that reads the results must not take for one.
+    let warn: @Sendable (String) -> Void
 
     /// Reads the budget and the baseline and checks the output directories, so a mistake shows
     /// before anything is built.
     public init(_ arguments: ProfileArguments, catalogTimeout: Duration = .seconds(10), grace: Duration = .seconds(5),
-                print: @escaping @Sendable (String) -> Void) throws(ProfileFileError) {
-        (self.arguments, self.catalogTimeout, self.grace, self.print) = (arguments, catalogTimeout, grace, print)
+                warn: @escaping @Sendable (String) -> Void, print: @escaping @Sendable (String) -> Void) throws(ProfileFileError) {
+        (self.arguments, self.catalogTimeout, self.grace, self.warn, self.print) = (arguments, catalogTimeout, grace, warn, print)
         output = try Self.target(arguments.output)
         csv = if let path = arguments.csv { try Self.target(path) } else { nil }
         budgets = if let path = arguments.budget { try ProfileBudgets.load(URL(fileURLWithPath: path)) } else { nil }
@@ -211,7 +213,7 @@ public struct ProfileJob: Sendable {
         }
         guard let budgets else { return Exit.done }
         let results = budgets.evaluate(report)
-        if results.isEmpty { say("No budget is for \(report.request.selection.story)") }
+        if results.isEmpty { warn(Self.plain("No budget in \(arguments.budget ?? "the file") is for \(report.request.selection.story)")) }
         for result in results { say("\(result.passed ? "✓" : "✗") \(result.message)") }
         return results.allSatisfy(\.passed) ? Exit.done : Exit.failed
     }
@@ -245,16 +247,17 @@ public struct ProfileJob: Sendable {
 
     /// Titles, logs and reasons come from the project: without this they could send escape
     /// sequences to the terminal.
-    private func say(_ text: String) {
-        print(String(String.UnicodeScalarView(text.unicodeScalars.filter { $0 == "\n" || $0.properties.generalCategory != .control })))
+    private static func plain(_ text: String) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.filter { $0 == "\n" || $0.properties.generalCategory != .control }))
     }
+    private func say(_ text: String) { print(Self.plain(text)) }
 }
 
 /// Lets about ten progress lines through, however long the run is.
 private actor Steps {
     private var last = -1
     func isNew(_ completed: Int, _ total: Int) -> Bool {
-        let step = total > 0 ? completed * 10 / total : 0
+        let step = total > 0 ? Int(min(max(Double(completed) / Double(total), 0), 1) * 10) : 0
         guard step != last else { return false }
         last = step
         return true

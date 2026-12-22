@@ -384,7 +384,11 @@ struct MetricRow: View {
 
     @ViewBuilder private var details: some View {
         // Samples of an unsupported metric mean nothing, whatever the host sent.
-        if summary.series.availability.hasValues, !summary.series.samples.isEmpty { SampleChart(summary: summary).padding(.top, 8) }
+        if summary.series.availability.hasValues, !summary.series.samples.isEmpty {
+            if SampleChart.canDraw(summary.series.samples) { SampleChart(summary: summary).padding(.top, 8) } else {
+                Text("The samples are too large to draw; the export has them.").font(ManagerType.caption).foregroundStyle(ManagerColors.textSecondary)
+            }
+        }
         VStack(alignment: .leading, spacing: 3) {
             if let memory = summary.memory, let scale {
                 Text("Peak \(scale.text(memory.peak)) · change over the run \(scale.text(memory.delta, signed: true))").foregroundStyle(ManagerColors.textPrimary)
@@ -417,7 +421,7 @@ struct StallList: View {
             if spans.isEmpty { Text("None reported.") }
             ForEach(Array(spans.sorted { $0.durationMillis > $1.durationMillis }.prefix(Self.limit).enumerated()), id: \.offset) { _, span in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(MetricUnit.milliseconds.text(span.durationMillis)).foregroundStyle(ManagerColors.textPrimary).monospacedDigit().frame(width: 72, alignment: .leading)
+                    Text(MetricUnit.milliseconds.text(span.durationMillis)).foregroundStyle(ManagerColors.textPrimary).monospacedDigit().lineLimit(1).frame(width: 72, alignment: .leading)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(span.name).foregroundStyle(ManagerColors.textPrimary).lineLimit(1)
                         Text("iteration \(span.iteration), \(MetricUnit.milliseconds.text(span.startMillis)) after the start").monospacedDigit().lineLimit(1)
@@ -510,7 +514,7 @@ struct InstrumentsHint: View {
                     .accessibilityIdentifier("uilens.profiling.instruments")
             }
             Text(application == nil ? "Instruments is not installed; it comes with Xcode."
-                 : "Attach to \(target), add the os_signpost instrument and look for subsystem \(Instruments.subsystem), category \(Instruments.category). Then press Start here.")
+                 : "Choose the Time Profiler template, attach to \(target), record, then press Start here. The run shows in the \(Instruments.track) track, subsystem \(Instruments.subsystem).")
                 .font(ManagerType.caption).foregroundStyle(ManagerColors.textSecondary).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
         }
     }
