@@ -58,16 +58,16 @@ uilens open
 
 ## Remove
 
-From a project: delete what `init` added, and the `.uilens/` line in `.gitignore`.
+From a project, before you delete the application: this shows what `init` added, asks, and removes it, except files you changed. [Undo](onboarding.md#undo) says how to do it by hand.
 
 ```bash
-rm -rf uilens.json UILensPreview .uilens
+uilens init --remove
 ```
 
-From the Mac: quit UILens, delete `UILens.app` and the link if you made one, then its builds of preview hosts, its saved state and what macOS keeps for the application. The first command lists them, the others remove them.
+From the Mac: quit UILens, delete `UILens.app` and the link if you made one, then its builds of preview hosts, its saved state and what macOS keeps for the application. The first command lists them, the others remove them. `dev.uilens.preview.*` holds the window positions of generated Xcode preview hosts.
 
 ```bash
-ls -d ~/Library/*/io.github.uilens.desktop* ~/Library/Caches/UILens ~/Library/Application\ Support/UILens
+ls -d ~/Library/*/io.github.uilens.desktop* ~/Library/Preferences/dev.uilens.preview.* ~/Library/Caches/UILens ~/Library/Application\ Support/UILens
 ```
 
 ```bash
@@ -75,7 +75,7 @@ defaults delete io.github.uilens.desktop
 ```
 
 ```bash
-rm -rf ~/Library/*/io.github.uilens.desktop* ~/Library/Caches/UILens ~/Library/Application\ Support/UILens
+rm -rf ~/Library/*/io.github.uilens.desktop* ~/Library/Preferences/dev.uilens.preview.* ~/Library/Caches/UILens ~/Library/Application\ Support/UILens
 ```
 
 ## Known limitations of the alpha

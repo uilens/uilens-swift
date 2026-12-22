@@ -83,6 +83,8 @@ rm -rf ~/Library/Caches/UILens
 
 `uilens test` runs the tests in `UILensPreview/` when it is given neither `--package` nor `--project`.
 
+They are built next to the host's build output, not in your project, and separately from the host, so the first run compiles everything once more. Missing packages stop it as they stop a build; allow the download with `uilens test --resolve`. In the desktop, **Find Tests** asks in the same way.
+
 ## Undo
 
 ```bash
