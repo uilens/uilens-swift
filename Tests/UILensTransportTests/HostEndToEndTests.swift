@@ -68,15 +68,19 @@ struct HostEndToEndTests {
         #expect(windows(of: pid).count == 1)
         #expect(await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier } == front)
 
-        if AXIsProcessTrusted() {
+        // Behind the lock screen every window reports itself as its application, so nothing can be found in it.
+        let locked = (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
+        if AXIsProcessTrusted(), !locked {
             try press("Native", in: pid)
             guard case .action(let action) = try await events.next(where: { $0.type == "action" }) else { return }
             #expect(action.name == "onClick" && action.story == pill)
             print("MEASURED action: received \(action.name)")
         } else {
-            print("NOT RUN action: this process may not use Accessibility, so the button was not pressed")
+            print("NOT RUN action: \(locked ? "the screen is locked" : "this process may not use Accessibility"), so the button was not pressed")
         }
         #expect(try await channel.request(.window(WindowPlacement(x: 0, y: 0, width: 1, height: 1, visible: false)), timeout: .seconds(10)) == .ok)
+        // The window server hears of it a little later than the host answers.
+        for _ in 0..<50 where !windows(of: pid).isEmpty { try await Task.sleep(for: .milliseconds(20)) }
         #expect(windows(of: pid).isEmpty)
 
         // The profiler may not be built yet; what it says must arrive as an answer either way.

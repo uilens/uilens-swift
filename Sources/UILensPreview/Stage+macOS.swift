@@ -5,17 +5,15 @@ import UILensCore
 import UILensProtocol
 import UILensRuntime
 
-/// The interactive preview window. It stays with the desktop's window without belonging to it:
+/// The story in its interactive window. The window stays with the desktop's without belonging to it:
 /// macOS has no public way to put a view of one process into a window of another.
-final class PreviewWindow: NSWindow {}
-
 @MainActor
 final class PreviewStage {
     static let capabilities: [Capability] = [.previewWindow]
 
     let storyView: NSView
     private let hosting = StoryHostingView(rootView: StageContent(instance: nil))
-    private let window: PreviewWindow
+    private let window: NSWindow
     private let canvas: CenteringView
     /// The desktop is this process's parent, as nothing else sets the variables it was started with.
     private let desktop = getppid()
@@ -27,11 +25,13 @@ final class PreviewStage {
         let scroll = NSScrollView()
         scroll.documentView = canvas
         (scroll.hasVerticalScroller, scroll.hasHorizontalScroller, scroll.autohidesScrollers) = (true, true, true)
-        window = PreviewWindow(contentRect: CGRect(x: 0, y: 0, width: 480, height: 360),
-                               styleMask: [.titled, .closable, .resizable, .utilityWindow], backing: .buffered, defer: false)
+        window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 480, height: 360),
+                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.title = "\(title) — Interactive Preview"
         window.isReleasedWhenClosed = false
         window.isRestorable = false
+        // A fade that is held back, such as behind the lock screen, would leave the window up.
+        window.animationBehavior = .none
         window.contentView = scroll
         observer = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.followDesktop() }
