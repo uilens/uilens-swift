@@ -71,11 +71,11 @@ struct HostEndToEndTests {
         // Behind the lock screen every window reports itself as its application, so nothing can be found in it.
         let locked = (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
         if AXIsProcessTrusted(), !locked {
-            // The sample's AppKit button is a bare NSControl, which accessibility does not list.
+            // The sample's AppKit button does not declare itself an accessibility element.
             try await select(Selection(story: button, args: ["text": .text("Press")]), channel, events)
             try await press("Press", in: pid)
             guard case .action(let action) = try await events.next(where: { $0.type == "action" }) else { return }
-            #expect(action.name == "onClick" && action.story == pill)
+            #expect(action.name == "onClick" && action.story == button)
             print("MEASURED action: received \(action.name)")
         } else {
             print("NOT RUN action: \(locked ? "the screen is locked" : "this process may not use Accessibility"), so the button was not pressed")
@@ -95,6 +95,7 @@ struct HostEndToEndTests {
                 if case .profileEvent(.finished(let finished)) = message { report = finished }
             }
         } catch let error as WireFailure { #expect(error.code == .unsupported) }
+        for _ in 0..<50 where !windows(of: pid).isEmpty { try await Task.sleep(for: .milliseconds(20)) }
         #expect(windows(of: pid).isEmpty)
         #expect(await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier } == measured)
         if let report {
