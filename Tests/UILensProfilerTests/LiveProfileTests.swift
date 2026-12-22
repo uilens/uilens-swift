@@ -15,27 +15,47 @@ private let native = "uikit"
 
 extension ProfilerTests {
 /// Real stories in a real window. Assertions are lower bounds and orderings only: how fast this
-/// machine is today proves nothing. Values that need display refreshes are checked whenever the
-/// window server says that the window is visible.
+/// machine is today proves nothing.
 @MainActor
 @Suite("Runs in a window", .enabled("Needs a display") { await hasDisplay })
 final class LiveProfileTests {
     let surface = FixtureSurface()
-    private var isVisible = false
 
     func run(_ story: String, _ scenario: ProfileScenario = .mount, warmup: Int = 1, iterations: Int = 3, args: [String: ArgValue] = [:],
              timeoutMillis: Int = 60_000, progress: @escaping @MainActor (Int, Int) -> Void = { _, _ in }) async throws -> ProfileReport {
         let window = await openFixtureWindow(showing: surface.container)
         #if os(macOS)
         defer { window.close() }
-        isVisible = window.occlusionState.contains(.visible)
         #else
         defer { window.isHidden = true }
-        isVisible = true
         #endif
         let request = ProfileRequest(selection: Selection(story: try StoryId("fixtures/\(story)"), args: args), scenario: scenario,
                                      warmup: warmup, iterations: iterations, timeoutMillis: timeoutMillis)
         return try await StoryProfiler(surface: surface, context: ProfileContext(process: .current(title: "Test"))).run(request, progress: progress)
+    }
+
+    /// A run that needs display refreshes. A window of a macOS test process never counts as visible,
+    /// so there it runs in the harness, which is a real application. Nil where nobody can see the
+    /// window there either, as on a locked screen.
+    func runWithFrames(_ story: String, _ scenario: ProfileScenario, _ argument: String, iterations: Int) async throws -> ProfileReport? {
+        #if os(macOS)
+        let harness = Process(), output = Pipe()
+        harness.executableURL = Bundle(for: LiveProfileTests.self).bundleURL.deletingLastPathComponent().appending(path: "UILensProfilerHarness")
+        harness.arguments = ["profile", "fixtures/\(story)", argument, "\(iterations)", "0"]
+        harness.standardOutput = output
+        harness.standardError = FileHandle.nullDevice
+        try harness.run()
+        let json = try await Task.detached { try output.fileHandleForReading.readToEnd() ?? Data() }.value
+        let report = try WireFormat.decoder().decode(ProfileReport.self, from: json)
+        let frames = report[scenario == .mount ? .mountFrame : .frameInterval].availability
+        guard frames.hasValues else {
+            #expect(frames.reason?.contains("hidden or covered") == true)
+            return nil
+        }
+        return report
+        #else
+        return try await run(story, scenario, warmup: 0, iterations: iterations)
+        #endif
     }
 
     func expectMountOrder(_ report: ProfileReport, iterations: Int) {
@@ -44,7 +64,9 @@ final class LiveProfileTests {
         #expect(layout.count == iterations && commit.count == iterations && ready.count == iterations)
         for i in layout.indices where i < commit.count && i < ready.count { #expect(layout[i] > 0 && layout[i] <= commit[i] && commit[i] <= ready[i]) }
         let frame = report[.mountFrame].measured
-        if isVisible { #expect(frame.count == iterations) }
+        #if os(iOS)
+        #expect(frame.count == iterations)
+        #endif
         for (frame, commit) in zip(frame, commit) { #expect(frame >= commit) }
         #expect(report[.mountTeardown].measured.count == iterations)
         #expect(report[.processFootprint].measured.allSatisfy { $0 > 1_000_000 })
@@ -88,11 +110,15 @@ final class LiveProfileTests {
         #expect(zip(report[.updateLayout].measured, report[.updateCommit].measured).allSatisfy { $0 <= $1 })
     }
 
+    @Test func aMountIsDisplayedAfterItsCommit() async throws {
+        guard let report = try await runWithFrames("swift-ui--fast", .mount, "mount", iterations: 5) else { return }
+        #expect(report[.mountFrame].measured.count == 5)
+        for (frame, commit) in zip(report[.mountFrame].measured, report[.mountCommit].measured) { #expect(frame >= commit) }
+    }
+
     @Test func animationHasFrames() async throws {
-        let report = try await run("swift-ui--animation", .interaction(name: "move"), warmup: 0, iterations: 2)
+        guard let report = try await runWithFrames("swift-ui--animation", .interaction(name: "move"), "interaction:move", iterations: 2) else { return }
         #expect(report.outcome == .completed)
-        guard isVisible else { return }
-        try #require(report[.frameInterval].availability.hasValues)
         #expect(report[.frameInterval].measured.count > 10)
         #expect(report[.frameInterval].measured.allSatisfy { $0 > 0 })
         // The watched time is 400 ms, so its intervals add up to at least that.
@@ -100,10 +126,8 @@ final class LiveProfileTests {
     }
 
     @Test func blockedFramesAreDropped() async throws {
-        let report = try await run("swift-ui--janky", .observe(durationMillis: 1100), warmup: 0, iterations: 1, args: ["stall": .decimal(100)])
+        guard let report = try await runWithFrames("swift-ui--janky", .observe(durationMillis: 1100), "observe:1100", iterations: 1) else { return }
         #expect(report.outcome == .completed)
-        guard isVisible else { return }
-        try #require(report[.frameInterval].availability.hasValues)
         #expect(report[.framesDropped].measured[0] >= 2)
         #expect(report[.frameHitch].measured[0] >= 50)
         #expect(report[.frameInterval].measured.max()! >= 100)

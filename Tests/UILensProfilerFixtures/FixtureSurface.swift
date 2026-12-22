@@ -49,17 +49,11 @@ public func openFixtureWindow(showing view: NSView) async -> NSWindow {
     window.contentView = view
     window.orderFrontRegardless()
     // The window server says with an event that the window can be seen, and never does on a locked
-    // screen. A test process has nobody who handles events.
-    let app = NSApplication.shared
-    if !app.isRunning { app.finishLaunching() }
+    // screen. Only a running application handles events. A test process must not try: AppKit ends
+    // its wait for an event by stopping the run loop, and that can stop the process's own one, which
+    // ends the tests early with exit code 0.
     let end = Date(timeIntervalSinceNow: 1)
-    while !window.occlusionState.contains(.visible), Date() < end {
-        if app.isRunning {
-            try? await Task.sleep(for: .milliseconds(10))
-        } else if let event = app.nextEvent(matching: .any, until: Date(timeIntervalSinceNow: 0.01), inMode: .default, dequeue: true) {
-            app.sendEvent(event)
-        }
-    }
+    while NSApplication.shared.isRunning, !window.occlusionState.contains(.visible), Date() < end { try? await Task.sleep(for: .milliseconds(10)) }
     return window
 }
 #else
