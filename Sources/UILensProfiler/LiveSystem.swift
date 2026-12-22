@@ -20,6 +20,8 @@ final class LiveSystem: NSObject, ProfileSystem {
     private var lastWait = 0
     private var probeState = ProbeState.idle
     private enum ProbeState { case idle, marked, laidOut }
+    /// When the probe was last laid out, until that is reported.
+    private var layoutEnd: Double?
 
     private let probe = ProbeView(frame: .zero)
     private weak var window: NativeWindow?
@@ -38,9 +40,10 @@ final class LiveSystem: NSObject, ProfileSystem {
         observe([.exit], order: .max) { $0.boundary(sleeping: false) }
         turnStart = now
         probe.onLayout = { [weak self] in
-            guard let self, probeState == .marked else { return }
+            guard let self, probeState != .idle else { return }
             probeState = .laidOut
-            onLayout?(now)
+            layoutEnd = now
+            if probe.isLastPass { reportLayout() }
         }
         let timer = DispatchSource.makeTimerSource(queue: .main)
         timer.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.answer(nil) } }
@@ -66,7 +69,7 @@ final class LiveSystem: NSObject, ProfileSystem {
     func commit(of view: (() -> NativeView?)?, until: Double) async -> Double? {
         // At once, since the container may lay out before the first boundary.
         if let shown = view?() { follow(shown) }
-        probeState = .idle
+        (probeState, layoutEnd) = (.idle, nil)
         return await wait(for: .commit(view: view), until: until)
     }
 
@@ -122,6 +125,7 @@ final class LiveSystem: NSObject, ProfileSystem {
         guard case .commit(let view)? = awaited?.what else { return }
         switch probeState {
         case .laidOut:
+            reportLayout()
             probeState = .idle
             answer(time)
         case .marked: break
@@ -129,6 +133,11 @@ final class LiveSystem: NSObject, ProfileSystem {
         // own handler must not pass for the one that is committed.
         case .idle: mark(view)
         }
+    }
+
+    private func reportLayout() {
+        if let layoutEnd { onLayout?(layoutEnd) }
+        layoutEnd = nil
     }
 
     private func mark(_ view: (() -> NativeView?)?) {
@@ -202,6 +211,7 @@ extension NSWindow { fileprivate var probeRoot: NSView? { contentView } }
 
 private final class ProbeView: NSView {
     var onLayout: (() -> Void)?
+    let isLastPass = true
     func requestLayout() { needsLayout = true }
     override func layout() { super.layout(); onLayout?() }
 }
@@ -211,7 +221,20 @@ extension UIWindow { fileprivate var probeRoot: UIView? { self } }
 
 private final class ProbeView: UIView {
     var onLayout: (() -> Void)?
-    func requestLayout() { setNeedsLayout() }
-    override func layoutSubviews() { super.layoutSubviews(); onLayout?() }
+    // UIKit lays views out level by level, and repeats that for the views a pass has added, such as a
+    // native view inside SwiftUI. Asking again in every pass gives the probe a turn after them; the
+    // number covers views nested in each other that many times.
+    private var passes = 0
+    var isLastPass: Bool { passes == 0 }
+    func requestLayout() {
+        passes = 8
+        setNeedsLayout()
+    }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if passes > 0 { passes -= 1 }
+        if passes > 0 { setNeedsLayout() }
+        onLayout?()
+    }
 }
 #endif

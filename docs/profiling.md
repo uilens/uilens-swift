@@ -34,7 +34,7 @@ Story("Default") { s in
 
 ## Two different ends
 
-- **Commit.** The first run-loop boundary after the window was laid out with the change. A probe, an empty last subview of the window's content, takes part in that layout pass. This is a run-loop approximation: Core Animation has handed the layer tree over by then. Waiting only for the end of the current run-loop turn would be wrong on macOS, where AppKit can lay out in a later display cycle.
+- **Commit.** The first run-loop boundary after the window was laid out with the change. A probe, an empty last subview of the window's content, takes part in that layout pass. UIKit repeats the pass for views added during it, and the probe follows it up to eight times. This is a run-loop approximation: Core Animation has handed the layer tree over by then. Waiting only for the end of the current run-loop turn would be wrong on macOS, where AppKit can lay out in a later display cycle.
 - **Displayed frame.** The timestamp of the first display-link refresh at or after the commit. This is display timing.
 
 Neither is a GPU timestamp. The window server or the GPU may show the frame one or more refreshes later, and nothing public tells the process when.

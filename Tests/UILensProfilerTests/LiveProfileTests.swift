@@ -1,17 +1,24 @@
-#if os(macOS)
-import AppKit
+import SwiftUI
 import Testing
 import UILensCore
 import UILensProfiler
 import UILensProfilerFixtures
 import UILensProtocol
 
+#if os(macOS)
+@MainActor private var hasDisplay: Bool { NSScreen.main != nil }
+private let native = "app-kit"
+#else
+@MainActor private var hasDisplay: Bool { true }
+private let native = "uikit"
+#endif
+
 extension ProfilerTests {
 /// Real stories in a real window. Assertions are lower bounds and orderings only: how fast this
 /// machine is today proves nothing. Values that need display refreshes are checked whenever the
 /// window server says that the window is visible.
 @MainActor
-@Suite("Runs in a window", .enabled(if: NSScreen.main != nil, "Needs a display"))
+@Suite("Runs in a window", .enabled("Needs a display") { await hasDisplay })
 final class LiveProfileTests {
     let surface = FixtureSurface()
     private var isVisible = false
@@ -19,8 +26,13 @@ final class LiveProfileTests {
     func run(_ story: String, _ scenario: ProfileScenario = .mount, warmup: Int = 1, iterations: Int = 3, args: [String: ArgValue] = [:],
              timeoutMillis: Int = 60_000, progress: @escaping @MainActor (Int, Int) -> Void = { _, _ in }) async throws -> ProfileReport {
         let window = openFixtureWindow(showing: surface.container)
+        #if os(macOS)
         defer { window.close() }
         isVisible = window.occlusionState.contains(.visible)
+        #else
+        defer { window.isHidden = true }
+        isVisible = true
+        #endif
         let request = ProfileRequest(selection: Selection(story: try StoryId("fixtures/\(story)"), args: args), scenario: scenario,
                                      warmup: warmup, iterations: iterations, timeoutMillis: timeoutMillis)
         return try await StoryProfiler(surface: surface, context: ProfileContext(process: .current(title: "Test"))).run(request, progress: progress)
@@ -39,23 +51,27 @@ final class LiveProfileTests {
         #expect(zip(report[.processFootprintPeak].measured, report[.processFootprint].measured).allSatisfy { $0 >= $1 })
     }
 
-    @Test(arguments: ["swift-ui--fast", "app-kit--fast"]) func fastComponent(story: String) async throws {
+    @Test(arguments: ["swift-ui--fast", "\(native)--fast"]) func fastComponent(story: String) async throws {
         let report = try await run(story)
         expectMountOrder(report, iterations: 3)
-        #expect(report[.layoutPasses].measured.allSatisfy { $0 >= 1 })
+        #if os(macOS)
+        #expect(report[.layoutPasses].measured.count == 3 && report[.layoutPasses].measured.allSatisfy { $0 >= 1 })
+        #else
+        #expect(!report[.layoutPasses].availability.hasValues)
+        #endif
         if story == "swift-ui--fast" { #expect(report[.bodyEvaluations].measured.allSatisfy { $0 >= 1 }) }
         #expect(surface.hostView == nil && surface.container.subviews.isEmpty)
     }
 
-    @Test(arguments: ["swift-ui--expensive-layout", "app-kit--expensive-layout"]) func expensiveLayout(story: String) async throws {
+    @Test(arguments: ["swift-ui--expensive-layout", "\(native)--expensive-layout"]) func expensiveLayout(story: String) async throws {
         let report = try await run(story)
         expectMountOrder(report, iterations: 3)
         // The fixture burns 20 ms in its layout, also when that is the layout of a native subview.
-        #expect(report[.mountLayout].measured.allSatisfy { $0 >= 20 })
+        #expect(report[.mountLayout].measured.allSatisfy { $0 >= 20 }, "layout \(report[.mountLayout].measured) commit \(report[.mountCommit].measured) busy \(report[.mainBusy].measured)")
         #expect(report[.mainBusy].measured.allSatisfy { $0 >= 20 })
     }
 
-    @Test(arguments: [("swift-ui--slow-interaction", "block"), ("app-kit--fast", "block")]) func slowInteraction(story: String, name: String) async throws {
+    @Test(arguments: [("swift-ui--slow-interaction", "block"), ("\(native)--fast", "block")]) func slowInteraction(story: String, name: String) async throws {
         let report = try await run(story, .interaction(name: name), warmup: 0, iterations: 2)
         #expect(report.outcome == .completed)
         for id in [MetricId.updateHandler, .updateLayout, .updateCommit, .mainLongestTurn] { #expect(report[id].measured.count == 2 && report[id].measured.allSatisfy { $0 >= 200 }, "\(id)") }
@@ -95,7 +111,7 @@ final class LiveProfileTests {
     }
 
     @Test func repeatedMountsLeaveNothingBehind() async throws {
-        let report = try await run("app-kit--fast", warmup: 0, iterations: 60)
+        let report = try await run("\(native)--fast", warmup: 0, iterations: 60)
         expectMountOrder(report, iterations: 60)
         #expect(surface.container.subviews.isEmpty)
     }
@@ -114,6 +130,7 @@ final class LiveProfileTests {
         #expect(report.outcome == .timedOut && !report[.mountCreate].samples.isEmpty && report.durationMillis >= 500)
     }
 
+    #if os(macOS)
     @Test func aViewThatCannotLoadIsNotMeasured() async throws {
         let report = try await run("app-kit--missing-nib")
         #expect(report.outcome == .failed && report.problem?.contains("Nowhere.nib") == true)
@@ -130,6 +147,6 @@ final class LiveProfileTests {
         #expect(report[.mountFrame].availability.reason?.contains("hidden or covered") == true)
         #expect(report[.mountFrame].samples.isEmpty)
     }
+    #endif
 }
 }
-#endif
