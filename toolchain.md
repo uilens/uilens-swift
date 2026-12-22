@@ -13,8 +13,8 @@ Checked on the host below. Older OS versions are compile-checked against the dep
 | Program | How to install | Why here | Source |
 | --- | --- | --- | --- |
 | Xcode (Swift, SwiftPM, ibtool, simctl) | App Store / developer.apple.com | Build, nib compilation, simulator | https://developer.apple.com/xcode/ |
-| xcodegen 2.48.0 | mise (`mise.toml`) | Generates the iOS host Xcode project (T3) | https://github.com/yonaskolb/XcodeGen |
-| cue 0.18.0 | mise (`mise.toml`) | Generates `.github/workflows/ci.yml` from `ci/workflow.cue` (T5) | https://github.com/cue-lang/cue |
+| xcodegen 2.48.0 | mise (`mise.toml`) | Generates the iOS host (T3) and the Xcode sample (T9.3) | https://github.com/yonaskolb/XcodeGen |
+| cue 0.18.0 | mise (`mise.toml`) | Generates `.github/workflows/*.yml` from `ci/*.cue` (T5) | https://github.com/cue-lang/cue |
 | GitHub Actions (`macos-latest`, arm64) | — | CI on free hosted runners (T5) | https://docs.github.com/actions |
 
 ## SwiftPM
@@ -30,6 +30,6 @@ Checked on the host below. Older OS versions are compile-checked against the dep
 | --- | --- | --- | --- |
 | actions/checkout@v7 | CI | https://github.com/actions/checkout | Checkout |
 | jdx/mise-action@v5 | CI | https://github.com/jdx/mise-action | Installs the tools `mise.toml` pins |
-| actions/upload-artifact@v7 | CI | https://github.com/actions/upload-artifact | Snapshot artifacts of a failed run |
+| actions/upload-artifact@v7 | CI | https://github.com/actions/upload-artifact | Snapshot artifacts of a failed run, the alpha candidate |
 
 Approved but not yet added: swift-syntax (macros, T7).
