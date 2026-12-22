@@ -1,0 +1,41 @@
+# An ordinary macOS app with a framework of components, used to try onboarding on an Xcode project.
+# Generate with `mise exec -- xcodegen generate --spec Samples/XcodeApp/project.yml`; the generated
+# .xcodeproj is not committed.
+name: Studio
+options:
+  bundleIdPrefix: dev.example.studio
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    ARCHS: arm64
+    # Ad hoc, so the sample builds on a Mac without a developer account.
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+targets:
+  StudioKit:
+    type: framework
+    platform: macOS
+    sources: [StudioKit]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: dev.example.studio.StudioKit
+  Studio:
+    type: application
+    platform: macOS
+    sources: [Studio]
+    dependencies:
+      - target: StudioKit
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: dev.example.studio
+schemes:
+  Studio:
+    build:
+      targets:
+        Studio: all
