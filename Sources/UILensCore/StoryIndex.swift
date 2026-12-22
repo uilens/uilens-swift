@@ -152,10 +152,13 @@ public struct AppleStoryInfo: Hashable, Sendable, Codable {
     public var defaults: [String: ArgValue]
     /// Resource the story loads, such as `Notice.xib` or `Main.storyboard#Form`.
     public var resource: String?
+    /// Interactions the story declares for profiling. Nil when it declares none, and from an older host.
+    public var interactions: [String]?
 
     public init(id: StoryId, label: String? = nil, source: SourceKind, platforms: [ApplePlatform],
-                defaults: [String: ArgValue] = [:], resource: String? = nil) {
+                defaults: [String: ArgValue] = [:], resource: String? = nil, interactions: [String] = []) {
         (self.id, self.label, self.source, self.platforms, self.defaults, self.resource) = (id, label, source, platforms, defaults, resource)
+        self.interactions = interactions.isEmpty ? nil : interactions
     }
 }
 
