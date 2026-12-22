@@ -48,15 +48,9 @@ public func openFixtureWindow(showing view: NSView) -> NSWindow {
     window.level = .floating
     window.contentView = view
     window.orderFrontRegardless()
-    // The window server says that a window is visible with an event, and a test process has nobody
-    // who handles events.
-    if !NSApplication.shared.isRunning { NSApplication.shared.finishLaunching() }
+    // The window server tells later whether the window can be seen, and never does on a locked screen.
     let end = Date(timeIntervalSinceNow: 1)
-    while !window.occlusionState.contains(.visible), Date() < end {
-        if let event = NSApplication.shared.nextEvent(matching: .any, until: Date(timeIntervalSinceNow: 0.01), inMode: .default, dequeue: true) {
-            NSApplication.shared.sendEvent(event)
-        }
-    }
+    while !window.occlusionState.contains(.visible), Date() < end { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01)) }
     return window
 }
 #else
@@ -85,5 +79,18 @@ public final class StoryContainerView: UIView {
         hosted?.removeFromParent()
         hosted = nil
     }
+}
+
+@MainActor
+public func openFixtureWindow(showing view: UIView) -> UIWindow {
+    let scene = UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first!
+    let window = UIWindow(windowScene: scene)
+    let controller = UIViewController()
+    view.frame = controller.view.bounds
+    view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    controller.view.addSubview(view)
+    window.rootViewController = controller
+    window.isHidden = false
+    return window
 }
 #endif

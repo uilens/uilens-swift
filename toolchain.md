@@ -13,7 +13,7 @@ Checked on the host below. Older OS versions are compile-checked against the dep
 | Program | How to install | Why here | Source |
 | --- | --- | --- | --- |
 | Xcode (Swift, SwiftPM, ibtool, simctl) | App Store / developer.apple.com | Build, nib compilation, simulator | https://developer.apple.com/xcode/ |
-| xcodegen 2.48.0 | mise (`mise.toml`) | Generates the iOS host (T3) and the Xcode sample (T9.3) | https://github.com/yonaskolb/XcodeGen |
+| xcodegen 2.48.0 | mise (`mise.toml`) | Generates the iOS host (T3), the Xcode sample (T9.3) and the iOS host of the profiler tests (T10.1) | https://github.com/yonaskolb/XcodeGen |
 | cue 0.18.0 | mise (`mise.toml`) | Generates `.github/workflows/*.yml` from `ci/*.cue` (T5) | https://github.com/cue-lang/cue |
 | GitHub Actions (`macos-latest`, arm64) | — | CI on free hosted runners (T5) | https://docs.github.com/actions |
 

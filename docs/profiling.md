@@ -34,7 +34,7 @@ Story("Default") { s in
 
 ## Two different ends
 
-- **Commit.** The first run-loop boundary after the window was laid out with the change. A probe, an empty last subview of the window's content, takes part in that layout pass. This is a run-loop approximation: Core Animation has handed the layer tree over by then. Waiting only for the end of the current run-loop turn would be wrong on macOS, where AppKit can lay out in a later display cycle.
+- **Commit.** The first run-loop boundary after the window was laid out with the change. A probe, an empty last subview of the window's content, takes part in that layout pass. UIKit repeats the pass for views added during it, and the probe follows it up to eight times. This is a run-loop approximation: Core Animation has handed the layer tree over by then. Waiting only for the end of the current run-loop turn would be wrong on macOS, where AppKit can lay out in a later display cycle.
 - **Displayed frame.** The timestamp of the first display-link refresh at or after the commit. This is display timing.
 
 Neither is a GPU timestamp. The window server or the GPU may show the frame one or more refreshes later, and nothing public tells the process when.
@@ -50,7 +50,7 @@ Quality: **M** measured, **E** estimated (the report says why). A metric that wa
 | `mount.commit` | ms | same | Commit | E |
 | `mount.frame` | ms | same | Displayed frame | E |
 | `mount.ready` | ms | same | First main-queue turn after the commit, the earliest moment an input event could be taken. Work the story starts later is not waited for | E |
-| `mount.teardown` | ms | The call that removes the story | Commit without it | E |
+| `mount.teardown` | ms | The call that removes the story | The main thread is back in its run loop: views taken out and freed. The empty window is drawn later | M |
 | `update.handler` | ms | Setting the arg or calling the interaction | That call returns | M |
 | `update.layout` | ms | same | End of the window's next layout pass | M |
 | `update.commit` | ms | same | Commit | E |
@@ -75,7 +75,7 @@ Quality: **M** measured, **E** estimated (the report says why). A metric that wa
 ## Reading the numbers
 
 - **Waiting is in the times.** AppKit lays out in a display cycle, so `mount.layout` and what follows contain up to about one refresh of waiting. For the cost of a fast component compare `main.busy`; it has no waiting in it.
-- **Phase.** An iteration starts right after a display refresh, so `*.frame` values gather near whole refresh periods.
+- **Phase.** Every iteration but the first starts right after a display refresh, so that this wait is the same every time, and `*.frame` values gather near whole refresh periods. A real event comes at any moment of a refresh. In a window that cannot be seen there is no refresh to start from, and the wait varies.
 - **Process-wide.** CPU and memory belong to the preview host, with everything else that runs in it. They are never the cost of one view.
 - **Main thread only.** Frame metrics see refreshes the main thread missed. Core Animation runs its own animations in the render server, which goes on while the main thread is blocked, and frames the GPU finishes late are not seen.
 - **50 ms** is three refreshes at 60 Hz: ordinary work stays below it, an animation visibly stops above it. The threshold is UILens's own, not Apple's.
@@ -85,7 +85,7 @@ Quality: **M** measured, **E** estimated (the report says why). A metric that wa
 
 ## In Instruments
 
-Every interval is an `OSSignposter` interval in the subsystem `UILens`, category Points of Interest, so the Points of Interest track shows it without setup: `iteration`, and the names of the `mount.*` and `update.*` metrics. The end message carries the reported value. `*.frame` signposts end when the display link's callback runs, which is later than the refresh it reports; the value in the message is the reported one.
+Every interval is an `OSSignposter` interval in the subsystem `UILens`, category Points of Interest, so the Points of Interest track shows it without setup: `iteration`, and the names of the `mount.*` and `update.*` metrics. The end message carries the reported value. The signposts of commits and frames end when the profiler gets the main thread back, usually less than 1 ms and sometimes a refresh or two after the moment it reports; the value in the message is the reported one.
 
 Overhead of the profiler: [evidence](evidence/t10-profiler-overhead.md).
 
