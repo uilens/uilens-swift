@@ -132,13 +132,8 @@ final class HostLink {
 
     private func capture(_ story: StoryId) async throws(WireFailure) {
         guard channel.welcome.capabilities.contains(.capture) else { return }
-        do throws(WireFailure) {
-            guard case .image(let answer) = try await channel.request(.capture(story), timeout: Self.timeout), answer.story == story else { return }
-            onStill(story, try Self.still(answer))
-        } catch {
-            // The story's own failure is shown from its status.
-            guard error.code == .storyFailed else { throw error }
-        }
+        guard case .image(let answer) = try await channel.request(.capture(story), timeout: Self.timeout), answer.story == story else { return }
+        onStill(story, try Self.still(answer))
     }
 
     static func still(_ answer: CapturedImage) throws(WireFailure) -> Still {

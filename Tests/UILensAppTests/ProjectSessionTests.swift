@@ -41,6 +41,8 @@ private final class FakeHost: HostChannel, @unchecked Sendable {
 
     func request(_ message: Message, timeout: Duration) async throws(WireFailure) -> Message {
         if let reason = lock.withLock({ log.append(message); return ended }) { throw WireFailure(.disconnected, reason) }
+        // What a real host says about a story without a size.
+        if case .capture = message, still.isEmpty { throw WireFailure(.storyFailed, "The story has no size") }
         return switch message {
         case .capture(let story): .image(CapturedImage(story: story, png: still, scale: 2))
         case .setArgs(let update): .argsResult(ArgsResult(revision: update.revision, renderMillis: 1))
@@ -200,6 +202,16 @@ struct ProjectSessionTests {
         #expect(session.reload.status?.diagnostics.first?.line == 3)
         #expect(session.hostPhase == .running && shop.launches == 1 && !shop.last!.isClosed)
         #expect(try status(session).hostPID == shop.last!.hello.process.pid)
+        await session.stop()
+    }
+
+    @Test func aStoryWithoutAStillImageSaysWhy() async throws {
+        let shop = Workshop(catalog()), session = try session(shop)
+        defer { try? FileManager.default.removeItem(at: root) }
+        shop.sendStills(Data())
+        session.start()
+        try await eventually("the reason is shown") { session.problem == "The story has no size" }
+        #expect(session.isSettled && session.stills.isEmpty)
         await session.stop()
     }
 
