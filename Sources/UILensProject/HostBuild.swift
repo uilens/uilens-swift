@@ -14,6 +14,8 @@ public struct HostBuildOutcome: Sendable {
     public var command: String
     /// The build was skipped because the cache key matched and the artifact is still there.
     public var reused: Bool
+    /// The build stopped because it may not download packages; see ``HostBuilder/resolves``.
+    public var needsDownload = false
     public init(artifact: HostArtifact?, result: CommandResult, diagnostics: [ReloadStatus.Diagnostic], command: String, reused: Bool) {
         (self.artifact, self.result, self.diagnostics, self.command, self.reused) = (artifact, result, diagnostics, command, reused)
     }
@@ -46,7 +48,12 @@ public struct HostBuilder: ProjectHostBuilding {
     }
 
     public static func buildDirectory(of root: URL) -> URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Caches/UILens/Projects/\(Project.id(for: root))")
+        let id = Project.id(for: root)
+        // Where everything else of the desktop goes too, when a test or a script moves it.
+        if let state = ProcessInfo.processInfo.environment["UILENS_STATE_DIR"], !state.isEmpty {
+            return URL(fileURLWithPath: state).appendingPathComponent("builds/\(id)")
+        }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Caches/UILens/Projects/\(id)")
     }
 
     /// Deletes the build products, so the next build starts from nothing.
@@ -63,7 +70,9 @@ public struct HostBuilder: ProjectHostBuilding {
             outcome.result.output = DiagnosticParser.plain(outcome.result.output)
             return outcome
         } catch {
-            return HostBuildOutcome(artifact: nil, result: CommandResult(status: 1, output: error.message), diagnostics: [], command: "", reused: false)
+            var outcome = HostBuildOutcome(artifact: nil, result: CommandResult(status: 1, output: error.message), diagnostics: [], command: "", reused: false)
+            outcome.needsDownload = error.needsDownload
+            return outcome
         }
     }
 
@@ -97,7 +106,7 @@ public struct HostBuilder: ProjectHostBuilding {
             if !found.remote.isEmpty, !build.isResolved || resolves {
                 guard resolves else {
                     throw ProjectError("This project depends on packages that are not downloaded yet:\n" + found.remote.map { "  \($0)" }.joined(separator: "\n")
-                        + "\nTo download them, run: uilens build --resolve")
+                        + "\nTo download them, run: uilens build --resolve", needsDownload: true)
                 }
                 let resolved = await Command.run(build.resolve, onLine: onLine)
                 guard resolved.succeeded else { return failed(resolved, command: build.resolve) }
@@ -119,12 +128,15 @@ public struct HostBuilder: ProjectHostBuilding {
     }
 
     private func failed(_ result: CommandResult, command: [String]) -> HostBuildOutcome {
-        var result = result
+        var result = result, needsDownload = false
         if Task.isCancelled { result.output += "\nCancelled" }
         else if result.output.contains("a resolved file is required") || result.output.contains("out-of-date resolved file") || result.output.contains("-onlyUsePackageVersionsFromResolvedFile") {
+            needsDownload = true
             result.output += "\nerror: the packages this project depends on changed. To download them, run: uilens build --resolve"
         }
-        return HostBuildOutcome(artifact: nil, result: result, diagnostics: DiagnosticParser.errors(in: result.output), command: Self.shell(command), reused: false)
+        var outcome = HostBuildOutcome(artifact: nil, result: result, diagnostics: DiagnosticParser.errors(in: result.output), command: Self.shell(command), reused: false)
+        outcome.needsDownload = needsDownload
+        return outcome
     }
 
     // MARK: What to run

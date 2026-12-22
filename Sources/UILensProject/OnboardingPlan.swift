@@ -235,6 +235,11 @@ public struct OnboardingPlan: Sendable {
         if let added = record.appended[ignore], !added.isEmpty, let text = try read(ignore, in: root), let range = text.range(of: added) {
             plan.changes.append(FileChange(path: ignore, before: text, after: text.replacingCharacters(in: range, with: "")))
         }
+        let known = Set(record.created.keys)
+        for file in SourceTree.files(in: root.appendingPathComponent(PreviewTemplate.directory)) ?? [] {
+            let path = PreviewTemplate.directory + file.path.dropFirst(root.appendingPathComponent(PreviewTemplate.directory).path.count)
+            if !known.contains(path) { plan.notes.append("Kept \(path): uilens init did not make it") }
+        }
         return plan
     }
 

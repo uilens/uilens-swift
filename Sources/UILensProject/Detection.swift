@@ -173,7 +173,7 @@ public struct ProjectDetector: Sendable {
         let clones = HostBuilder.buildDirectory(of: root).appendingPathComponent("DerivedData/SourcePackages")
         guard remote.isEmpty || allowsDownloads || FileManager.default.fileExists(atPath: clones.path) else {
             throw ProjectError("\(url.lastPathComponent) uses packages that xcodebuild downloads before it answers anything:\n"
-                + remote.map { "  \($0)" }.joined(separator: "\n") + "\nTo allow that, run: uilens init --resolve")
+                + remote.map { "  \($0)" }.joined(separator: "\n") + "\nTo allow that, run: uilens init --resolve", needsDownload: true)
         }
         let options = remote.isEmpty ? [] : ["-clonedSourcePackagesDirPath", clones.path]
         let schemes = try await XcodeProject.schemes(of: url, options: options)

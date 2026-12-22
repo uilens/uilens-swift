@@ -116,8 +116,11 @@ private func openDesktop(_ root: URL) async throws -> Int32 {
     // UILens.app/Contents/Helpers/uilens
     let app = directory.deletingLastPathComponent().deletingLastPathComponent()
     if app.pathExtension == "app" {
-        // -n: `open` gives arguments only to a program it starts.
-        let result = await Command.run(["/usr/bin/open", "-n", "-a", app.path, "--args", "--project", project.root.path])
+        // A running desktop gets the folder as a document, a new one gets the arguments as well:
+        // `open` passes those only to a program it starts.
+        // It would not inherit the environment either.
+        let state = ProcessInfo.processInfo.environment["UILENS_STATE_DIR"].flatMap { $0.isEmpty ? nil : ["--env", "UILENS_STATE_DIR=\(absolute($0).path)"] } ?? []
+        let result = await Command.run(["/usr/bin/open", "-a", app.path] + state + [project.root.path, "--args", "--project", project.root.path])
         guard result.succeeded else { throw ProjectError("Cannot open \(app.path): \(result.output)") }
         return 0
     }

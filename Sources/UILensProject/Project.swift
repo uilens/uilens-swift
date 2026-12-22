@@ -66,6 +66,8 @@ public struct Project: Hashable, Sendable, Identifiable {
 
 public struct ProjectError: Error, Hashable, Sendable, CustomStringConvertible {
     public let message: String
-    public init(_ message: String) { self.message = message }
+    /// The same call would work once the person allows downloading packages.
+    public let needsDownload: Bool
+    public init(_ message: String, needsDownload: Bool = false) { (self.message, self.needsDownload) = (message, needsDownload) }
     public var description: String { message }
 }
