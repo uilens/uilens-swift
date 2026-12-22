@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 import UILensCore
 import UILensRuntime
 
@@ -76,7 +77,7 @@ public enum SideTab: String, CaseIterable, Sendable { case controls, tests, prof
 @MainActor
 @Observable
 public final class ManagerState {
-    public let registry: StoryRegistry
+    public private(set) var registry: StoryRegistry
     public let log = ActionLog()
     public let telemetry = RenderTelemetry()
     @ObservationIgnored let store: ManagerStore
@@ -100,6 +101,10 @@ public final class ManagerState {
     /// The Profiling panel's link to a connected preview host; nil where nothing can be profiled,
     /// such as a catalog that hosts its own stories.
     public var profiling: ProfilingModel?
+    /// Shown between the toolbar and the canvas where the stories run in another process.
+    @ObservationIgnored public var previewBar: (@MainActor () -> AnyView)?
+    /// The canvas in its window, with the origin at the top left.
+    @ObservationIgnored public internal(set) var canvasFrame = CGRect.zero
 
     /// Called once the selected story has drawn after launch: closes the change-to-preview interval.
     public func firstFrameDrawn() {
@@ -139,6 +144,26 @@ public final class ManagerState {
         restoring = false
     }
 
+    /// Shows another build of the same stories. What the person set stays: args, selection, undo and
+    /// the environment; what no longer fits is dropped with a notice.
+    public func replace(registry new: StoryRegistry) {
+        pendingArgs = snapshot.args
+        instances = [:]
+        notices.removeAll { registry.issues.contains($0) }
+        notices += new.issues
+        registry = new
+        rejected = [:]
+        let known = { (edit: ArgEdit) in new.story(edit.story)?.entry.args.contains { $0.name == edit.name } == true }
+        undoStack.removeAll { !known($0) }
+        redoStack.removeAll { !known($0) }
+        if let id = selected, new.story(id) == nil {
+            notices.append("The story \(id) is no longer in the catalog")
+            selected = nil
+        }
+        if selected == nil { selected = Catalog.flatten(tree).first }
+        save()
+    }
+
     public var allTags: [String] {
         var seen: [String] = []
         for tag in registry.stories.flatMap(\.entry.tags) where !seen.contains(tag) { seen.append(tag) }
@@ -151,8 +176,9 @@ public final class ManagerState {
 
     /// One instance per story, created on first view and kept, so values survive switching.
     public func instance(for id: StoryId) -> StoryInstance? {
-        if let existing = instances[id] { return existing }
+        // Asked first even for a known instance, so a view that shows it follows `replace(registry:)`.
         guard let story = registry.story(id) else { return nil }
+        if let existing = instances[id] { return existing }
         let made = StoryInstance(story, log: log, telemetry: telemetry, environment: resolvedEnvironment(for: id))
         if let saved = pendingArgs.removeValue(forKey: id) {
             let report = SavedArg.restore(saved, against: made.args.all.map(\.spec))

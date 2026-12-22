@@ -132,6 +132,12 @@ public final class StoryScope {
         }
     }
 
+    /// An arg that another process declared.
+    func declare(_ spec: ArgSpec, _ value: RemoteValue) {
+        declared.append(spec.name)
+        _ = args.declare(spec, value)
+    }
+
     private func rangeControl(_ lo: Double, _ hi: Double, _ step: Double) -> Result<Control, ModelError> {
         do { return .success(try Control.range(lo, hi, step: step)) } catch { return .failure(error) }
     }
@@ -185,11 +191,15 @@ public final class ActionLog {
     public static let capacity = 500
     public private(set) var events: [ActionEvent] = []
     @ObservationIgnored private var next = 0
+    /// Told each event as it is recorded; a preview host passes it on to the desktop.
+    @ObservationIgnored public var onRecord: (ActionEvent) -> Void = { _ in }
     public init() {}
 
-    public func record(story: StoryId, name: String, arguments: [String]) {
+    public func record(story: StoryId, name: String, arguments: [String], time: Date = Date()) {
         next += 1
-        events.append(ActionEvent(id: next, story: story, name: name, arguments: arguments, time: Date()))
+        let event = ActionEvent(id: next, story: story, name: name, arguments: arguments, time: time)
+        events.append(event)
+        onRecord(event)
         if events.count > ActionLog.capacity { events.removeFirst(events.count - ActionLog.capacity) }
     }
 
@@ -204,15 +214,22 @@ public final class RenderTelemetry {
     public static let window = 50
     public private(set) var samples: [Duration] = []
     @ObservationIgnored private var pending: ContinuousClock.Instant?
+    /// True where the stories run in another process: what is drawn here is not the story, so only
+    /// the times that process reports count.
+    @ObservationIgnored public var isRemote = false
     public init() {}
 
-    public func argChanged() { pending = .now }
+    public func argChanged() { if !isRemote { pending = .now } }
 
     /// Called by hosts once the change has been committed to the screen.
     public func frameDrawn() {
         guard let start = pending else { return }
         pending = nil
-        samples.append(start.duration(to: .now))
+        record(start.duration(to: .now))
+    }
+
+    public func record(_ sample: Duration) {
+        samples.append(sample)
         if samples.count > RenderTelemetry.window { samples.removeFirst() }
     }
 
