@@ -42,6 +42,7 @@ struct NewProjectView: View {
             } actions: {
                 Button("Choose Folder…") { isChoosing = true }.buttonStyle(.borderedProminent)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
