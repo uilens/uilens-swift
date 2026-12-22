@@ -82,7 +82,7 @@ struct SampleChart: View {
             }
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { value in
-                    AxisValueLabel { if let v = value.as(Int.self) { Text("\(v)").font(.system(size: 10)).monospacedDigit() } }
+                    AxisValueLabel(anchor: .top) { if let v = value.as(Int.self) { Text("\(v)").font(.system(size: 10)).monospacedDigit() } }
                 }
             }
             .foregroundStyle(ManagerColors.textSecondary)

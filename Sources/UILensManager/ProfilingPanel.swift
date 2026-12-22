@@ -34,7 +34,7 @@ struct ProfilingPanel: View {
                     ProfilingSetupForm(model: model, args: specs, expanded: $showSetup)
                     if let report = model.report {
                         ProfilingResults(model: model, report: report, selected: state.selected, load: { importing = $0 })
-                    } else if !model.phase.isActive, model.canStart {
+                    } else if model.phase == .idle, model.canStart {
                         Text("No run yet. Choose a scenario and press Start.").font(ManagerType.small).foregroundStyle(ManagerColors.textSecondary)
                             .frame(maxWidth: .infinity).padding(.vertical, 12)
                             .accessibilityIdentifier("uilens.profiling.empty")
@@ -220,7 +220,8 @@ struct ProfilingSection<Content: View>: View {
     init(_ title: String, expanded: Binding<Bool>, @ViewBuilder content: () -> Content) { (self.title, self.expanded, self.content) = (title, expanded, content()) }
 
     var body: some View {
-        DisclosureGroup(isExpanded: expanded) { content.padding(.top, 6).frame(maxWidth: .infinity, alignment: .leading) } label: {
+        // The group clips its content, and a field draws its border just outside its frame.
+        DisclosureGroup(isExpanded: expanded) { content.padding(.top, 6).padding([.horizontal, .bottom], 2).frame(maxWidth: .infinity, alignment: .leading) } label: {
             Text(title).font(ManagerType.callout).foregroundStyle(ManagerColors.textPrimary).accessibilityAddTraits(.isHeader)
         }
     }
@@ -383,7 +384,7 @@ struct MetricRow: View {
 
     @ViewBuilder private var details: some View {
         // Samples of an unsupported metric mean nothing, whatever the host sent.
-        if summary.series.availability.hasValues, !summary.series.samples.isEmpty { SampleChart(summary: summary).padding(.top, 2) }
+        if summary.series.availability.hasValues, !summary.series.samples.isEmpty { SampleChart(summary: summary).padding(.top, 8) }
         VStack(alignment: .leading, spacing: 3) {
             if let memory = summary.memory, let scale {
                 Text("Peak \(scale.text(memory.peak)) · change over the run \(scale.text(memory.delta, signed: true))").foregroundStyle(ManagerColors.textPrimary)
@@ -415,11 +416,12 @@ struct StallList: View {
         VStack(alignment: .leading, spacing: 3) {
             if spans.isEmpty { Text("None reported.") }
             ForEach(Array(spans.sorted { $0.durationMillis > $1.durationMillis }.prefix(Self.limit).enumerated()), id: \.offset) { _, span in
-                HStack(spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(MetricUnit.milliseconds.text(span.durationMillis)).foregroundStyle(ManagerColors.textPrimary).monospacedDigit().frame(width: 72, alignment: .leading)
-                    Text(span.name).lineLimit(1)
-                    Spacer(minLength: 4)
-                    Text("iteration \(span.iteration), at \(MetricUnit.milliseconds.text(span.startMillis))").monospacedDigit().lineLimit(1)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(span.name).foregroundStyle(ManagerColors.textPrimary).lineLimit(1)
+                        Text("iteration \(span.iteration), \(MetricUnit.milliseconds.text(span.startMillis)) after the start").monospacedDigit().lineLimit(1)
+                    }
                 }
                 .accessibilityElement(children: .combine)
             }

@@ -23,9 +23,10 @@ public struct MetricSummary: Hashable, Sendable, Identifiable {
     }
 
     /// Highest sample and change from the first to the last one, warm-up included, because memory a
-    /// story takes while warming up is memory it takes. Only for series that are amounts of memory.
+    /// story takes while warming up is memory it takes. Only for the footprint itself: the change of a
+    /// series that is already a peak or a change means nothing.
     public var memory: (peak: Double, delta: Double)? {
-        guard series.unit == .bytes, series.availability.hasValues, let first = series.samples.first, let last = series.samples.last,
+        guard series.metric.rawValue == "process.footprint", series.unit == .bytes, series.availability.hasValues, let first = series.samples.first, let last = series.samples.last,
               let peak = series.samples.map(\.value).max() else { return nil }
         return (peak, last.value - first.value)
     }

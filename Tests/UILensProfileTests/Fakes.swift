@@ -7,7 +7,7 @@ enum Fixture {
     static let story = try! StoryId("design-system/card--default")
     static let process = HostProcess(pid: 4242, title: "Kit Preview", executable: "/tmp/build/KitPreview", platform: .macOS,
                                      osVersion: "27.0.0", device: "Mac16,5", configuration: .debug)
-    static let mount = MetricId(rawValue: "mount"), memory = MetricId(rawValue: "footprint"), fps = MetricId(rawValue: "fps"), gpu = MetricId(rawValue: "gpu")
+    static let mount = MetricId(rawValue: "mount"), memory = MetricId(rawValue: "process.footprint"), fps = MetricId(rawValue: "fps"), gpu = MetricId(rawValue: "gpu")
 
     static func series(_ metric: MetricId, _ title: String, _ unit: MetricUnit, _ values: [Double], warmup: Int = 0, definition: String = "Defined by the fixture",
                        availability: Availability = .measured) -> MetricSeries {

@@ -143,7 +143,7 @@ public struct ProfileJob: Sendable {
         let report: ProfileReport
         do {
             let steps = Steps()
-            report = try await ProfileRun.report(request, on: client, grace: grace) { completed, total in
+            report = try await ProfileCollector.report(request, on: client, grace: grace) { completed, total in
                 if await steps.isNew(completed, total) { say("  \(completed) of \(total)") }
             }
         } catch {

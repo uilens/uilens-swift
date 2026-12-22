@@ -106,7 +106,7 @@ public final class ProfilingModel {
         phase = .running(completed: 0, total: request.warmup + request.iterations)
         run = Task { [client, grace] in
             do throws(WireFailure) {
-                let report = try await ProfileRun.report(request, on: client, grace: grace) { await self.progress($0, $1) }
+                let report = try await ProfileCollector.report(request, on: client, grace: grace) { await self.progress($0, $1) }
                 show(report)
             } catch {
                 phase = switch error.code {

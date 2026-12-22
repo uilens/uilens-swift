@@ -2,7 +2,7 @@ import Foundation
 import UILensProtocol
 
 /// Drives one profile to its report. Shared by the panel and `uilens profile`.
-public enum ProfileRun {
+public enum ProfileCollector {
     /// Cancelling the calling task asks the host to stop and still returns the partial report the
     /// host sends then. A host that stays silent, after a cancel or past the request's own timeout,
     /// is given up after `grace`.

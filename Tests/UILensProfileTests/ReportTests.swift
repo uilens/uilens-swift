@@ -85,6 +85,7 @@ import UILensProtocol
         let memory = try #require(MetricSummary(Fixture.series(Fixture.memory, "Memory", .bytes, [100, 500, 90, 80], warmup: 2)).memory)
         #expect(memory.peak == 500 && memory.delta == -20)
         #expect(MetricSummary(Fixture.series(Fixture.mount, "Mount", .milliseconds, [1])).memory == nil)
+        #expect(MetricSummary(Fixture.series(MetricId(rawValue: "process.footprint.delta"), "Change", .bytes, [1, 2])).memory == nil, "the change of a change means nothing")
     }
     @Test func unitsScaleTogether() {
         let scale = ValueScale(.bytes, for: [1000, 3 * 1_048_576])
