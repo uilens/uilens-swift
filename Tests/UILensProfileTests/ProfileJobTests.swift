@@ -118,6 +118,10 @@ import UILensProtocol
         task.cancel()
         #expect(await task.value == 130)
     }
+    @Test func progressNoIntCanScaleIsNoTrap() async throws {
+        let folder = try TemporaryFolder()
+        #expect(try await run(ScriptedClient([.progress(.max, 1), .progress(.min, .max), .progress(1, -1), .report(Fixture.full())]), folder).code == 0)
+    }
     @Test func hostLogsCannotDriveTheTerminal() async throws {
         let folder = try TemporaryFolder()
         let result = try await run(ScriptedClient([.report(Fixture.full())]), folder, events: [.log("\u{1B}[2Jhello\u{07}"), Self.catalog])

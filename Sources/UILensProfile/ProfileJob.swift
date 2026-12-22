@@ -257,7 +257,7 @@ public struct ProfileJob: Sendable {
 private actor Steps {
     private var last = -1
     func isNew(_ completed: Int, _ total: Int) -> Bool {
-        let step = total > 0 ? completed * 10 / total : 0
+        let step = total > 0 ? Int(min(max(Double(completed) / Double(total), 0), 1) * 10) : 0
         guard step != last else { return false }
         last = step
         return true

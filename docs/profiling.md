@@ -66,5 +66,5 @@ Only `--budget` can fail a completed run. When the file has no budget for the st
 
 ## Files
 
-- **JSON** is the `ProfileReport` with every raw sample. A file with another `schemaVersion` or larger than 128 MB is refused; unknown keys are ignored and unknown metrics are shown like any other.
+- **JSON** is the `ProfileReport` with every raw sample. A file with another `schemaVersion`, larger than 128 MB or with the same metric twice is refused; unknown keys are ignored and unknown metrics are shown like any other.
 - **CSV** has one row per raw sample (RFC 4180, CRLF). A metric without samples has no rows. Text that a spreadsheet would run as a formula gets a leading apostrophe.
