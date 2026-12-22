@@ -15,7 +15,7 @@ final class LiveSystem: NSObject, ProfileSystem {
     var refreshes: [Refresh] = []
     var now: Double { CACurrentMediaTime() }
 
-    private enum Awaited { case commit(view: (() -> NativeView?)?), refresh(after: Double), time }
+    private enum Awaited { case commit(view: () -> NativeView?), turnEnd, refresh(after: Double), time }
     private var awaited: (what: Awaited, id: Int, continuation: CheckedContinuation<Double?, Never>)?
     private var lastWait = 0
     private var probeState = ProbeState.idle
@@ -66,12 +66,14 @@ final class LiveSystem: NSObject, ProfileSystem {
         answer(nil)
     }
 
-    func commit(of view: (() -> NativeView?)?, until: Double) async -> Double? {
+    func commit(of view: @escaping () -> NativeView?, until: Double) async -> Double? {
         // At once, since the container may lay out before the first boundary.
-        if let shown = view?() { follow(shown) }
+        if let shown = view() { follow(shown) }
         (probeState, layoutEnd) = (.idle, nil)
         return await wait(for: .commit(view: view), until: until)
     }
+
+    func turnEnd(until: Double) async -> Double? { await wait(for: .turnEnd, until: until) }
 
     func refresh(after time: Double, until: Double) async -> Double? {
         if isVisible, let seen = refreshes.first(where: { $0.shown >= time }) { return seen.shown }
@@ -122,6 +124,7 @@ final class LiveSystem: NSObject, ProfileSystem {
         let time = now
         if let turnStart { onTurn?(turnStart, time) }
         turnStart = sleeping ? nil : time
+        if case .turnEnd? = awaited?.what { return answer(time) }
         guard case .commit(let view)? = awaited?.what else { return }
         switch probeState {
         case .laidOut:
@@ -140,11 +143,9 @@ final class LiveSystem: NSObject, ProfileSystem {
         layoutEnd = nil
     }
 
-    private func mark(_ view: (() -> NativeView?)?) {
-        if let view {
-            guard let shown = view() else { return }
-            follow(shown)
-        }
+    private func mark(_ view: () -> NativeView?) {
+        guard let shown = view() else { return }
+        follow(shown)
         guard let root = window?.probeRoot else { return }
         // The last subview is laid out last, so the end of its layout is the end of the pass, native
         // subviews of the story included.

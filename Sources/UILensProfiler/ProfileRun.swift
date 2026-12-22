@@ -32,6 +32,8 @@ final class ProfileRun {
 
     private var isMounted = false
     private var framesLost = false
+    /// Until a refresh does not come, as in a hidden window.
+    private var isAligned = true
     private var iterationStart = 0.0
     private var longestTurn = 0.0, busy = 0.0, stalls = 0, peak = 0.0
     private var lastProgress = -Double.infinity
@@ -93,6 +95,7 @@ final class ProfileRun {
             guard recorder.count < ProfileReport.maxSamples else {
                 throw Stop(outcome: .failed, problem: "Stopped after \(iteration) of \(total) iterations: a report holds \(ProfileReport.maxSamples) samples. Run fewer or shorter iterations")
             }
+            await alignToDisplay()
             recorder.beginIteration(iteration, temperature: iteration == 0 && isCold ? .cold : .warm, warmup: iteration < request.warmup)
             (longestTurn, busy, stalls, peak) = (0, 0, 0, 0)
             system.layoutPasses = 0
@@ -108,6 +111,13 @@ final class ProfileRun {
                 progress(iteration + 1, total)
             }
         }
+    }
+
+    /// Every iteration starts in the same phase of the display. Otherwise the wait for AppKit's
+    /// display cycle, up to a whole refresh, would differ by chance and hide what a story costs.
+    private func alignToDisplay() async {
+        guard isAligned else { return }
+        isAligned = await system.refresh(after: system.now, until: system.now + 0.1) != nil
     }
 
     private func finish(_ before: ProcessUsage?) {
@@ -145,11 +155,13 @@ final class ProfileRun {
 
         recorder.begin(.mountTeardown, at: system.now)
         hide()
-        if let gone = await system.commit(of: nil, until: limit()) {
+        // Not up to a commit: asking for a layout of the emptied window makes AppKit put off the
+        // layout of the next mount by a display refresh.
+        if let gone = await system.turnEnd(until: limit()) {
             recorder.end(.mountTeardown, at: gone)
         } else {
             try checkpoint()
-            recorder.missing(.mountTeardown, Self.noCommit)
+            recorder.missing(.mountTeardown, .unavailable("The main thread did not get back to its run loop within \(Int(Self.eventWait)) s"))
         }
     }
 

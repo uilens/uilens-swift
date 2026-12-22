@@ -35,7 +35,7 @@ struct ProfileRunTests {
         #expect(report[.mountLayout].measured == Array(repeating: 1000 * (1.0 / 128 + ScriptedSystem.layout), count: 3).map(rounded))
         #expect(report[.mountCommit].measured == Array(repeating: 1000 * (1.0 / 128 + ScriptedSystem.commit), count: 3).map(rounded))
         #expect(report[.mountReady].measured == report[.mountCommit].measured)
-        #expect(report[.mountTeardown].measured == Array(repeating: 1000 * ScriptedSystem.commit, count: 3).map(rounded))
+        #expect(report[.mountTeardown].measured == Array(repeating: 1000 * ScriptedSystem.turn, count: 3).map(rounded))
         for (frame, commit) in zip(report[.mountFrame].measured, report[.mountCommit].measured) {
             #expect(frame >= commit && frame - commit <= 1000 * ScriptedSystem.refresh)
         }
@@ -59,7 +59,7 @@ struct ProfileRunTests {
     @Test func cancellingReturnsWhatWasCollected() async throws {
         let request = try request(iterations: 100)
         var task: Task<ProfileReport, any Error>?
-        // Every mount iteration commits twice; the fifth commit is the third iteration's mount.
+        // Every mount iteration waits for a commit and for the end of the teardown; the fifth wait is the third iteration's mount.
         system.beforeCommit = { if $0 == 5 { task?.cancel() } }
         task = Task { try await run(request) }
         let report = try await #require(task).value
@@ -92,7 +92,7 @@ struct ProfileRunTests {
         system.losesCommits = true
         let commits = try await run(request(iterations: 1))
         #expect(commits.outcome == .completed)
-        for id in [MetricId.mountLayout, .mountCommit, .mountFrame, .mountReady, .mountTeardown] {
+        for id in [MetricId.mountLayout, .mountCommit, .mountFrame, .mountReady] {
             #expect(commits[id].samples.isEmpty)
             #expect(commits[id].availability.reason?.contains("not laid out within 2 s") == true)
         }
@@ -209,7 +209,7 @@ struct ProfileRunTests {
         #expect(report[.layoutPasses].availability.reason?.contains("StoryContainerView") == true)
         #expect(report[.bodyEvaluations].availability.reason?.contains("countBody()") == true)
         system.seesPasses = true
-        #expect(try await run(request())[.layoutPasses].measured == [2, 2, 2])
+        #expect(try await run(request())[.layoutPasses].measured == [1, 1, 1])
     }
 
     @Test func oneRunAtATime() async throws {
