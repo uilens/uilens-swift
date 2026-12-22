@@ -37,7 +37,7 @@ final class DesktopDelegate: NSObject, NSApplicationDelegate {
         if let host = options.host, let project = options.project.map(Project.id) {
             // Only the project it was named for; the others have hosts of their own.
             let build = tools.builder
-            tools.builder = { $0.id == project ? PrebuiltHost(url: host) : build($0, $1) }
+            tools.builder = { $0.id == project ? PrebuiltHost(url: host) : build($0, $1, $2) }
         }
         return DesktopModel(options: options, tools: tools)
     }()

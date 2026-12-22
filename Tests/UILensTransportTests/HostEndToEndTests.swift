@@ -71,9 +71,11 @@ struct HostEndToEndTests {
         // Behind the lock screen every window reports itself as its application, so nothing can be found in it.
         let locked = (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
         if AXIsProcessTrusted(), !locked {
-            try press("Native", in: pid)
+            // The sample's AppKit button does not declare itself an accessibility element.
+            try await select(Selection(story: button, args: ["text": .text("Press")]), channel, events)
+            try await press("Press", in: pid)
             guard case .action(let action) = try await events.next(where: { $0.type == "action" }) else { return }
-            #expect(action.name == "onClick" && action.story == pill)
+            #expect(action.name == "onClick" && action.story == button)
             print("MEASURED action: received \(action.name)")
         } else {
             print("NOT RUN action: \(locked ? "the screen is locked" : "this process may not use Accessibility"), so the button was not pressed")
@@ -83,10 +85,25 @@ struct HostEndToEndTests {
         for _ in 0..<50 where !windows(of: pid).isEmpty { try await Task.sleep(for: .milliseconds(20)) }
         #expect(windows(of: pid).isEmpty)
 
+        // Hidden until here, so the host has to show the window itself: nothing is drawn in a hidden one.
+        let measured = await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+        var shown = 0, report: ProfileReport?
         // The profiler may not be built yet; what it says must arrive as an answer either way.
         do {
-            for try await message in channel.exchange(.profile(ProfileRequest(selection: Selection(story: pill), scenario: .observe(durationMillis: 200)))) { print("profile: \(message.type)") }
+            for try await message in channel.exchange(.profile(ProfileRequest(selection: Selection(story: pill), scenario: .observe(durationMillis: 200), warmup: 0, iterations: 5))) {
+                shown = max(shown, windows(of: pid).count)
+                if case .profileEvent(.finished(let finished)) = message { report = finished }
+            }
         } catch let error as WireFailure { #expect(error.code == .unsupported) }
+        for _ in 0..<50 where !windows(of: pid).isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(windows(of: pid).isEmpty)
+        #expect(await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier } == measured)
+        if let report {
+            #expect(shown == 1)
+            let frames = try #require(report.series.first { $0.metric.rawValue == "frames.interval" })
+            print("profile: \(report.outcome.rawValue), frame intervals \(frames.availability), n \(frames.measured.count)")
+            if !locked { #expect(frames.availability == .measured && !frames.measured.isEmpty) }
+        }
 
         kill(pid, SIGKILL)
         do {
@@ -137,7 +154,7 @@ struct HostEndToEndTests {
         (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[CFString: Any]] ?? []).filter { $0[kCGWindowOwnerPID] as? pid_t == pid }
     }
 
-    private func press(_ title: String, in pid: pid_t) throws {
+    private func press(_ title: String, in pid: pid_t) async throws {
         func search(_ element: AXUIElement, depth: Int) -> AXUIElement? {
             func value(_ key: String) -> CFTypeRef? { var out: CFTypeRef?; AXUIElementCopyAttributeValue(element, key as CFString, &out); return out }
             if value(kAXRoleAttribute) as? String == kAXButtonRole, value(kAXTitleAttribute) as? String == title || value(kAXDescriptionAttribute) as? String == title { return element }
@@ -146,7 +163,14 @@ struct HostEndToEndTests {
             for child in value(value(kAXRoleAttribute) as? String == kAXApplicationRole ? kAXWindowsAttribute : kAXChildrenAttribute) as? [AXUIElement] ?? [] { if let found = search(child, depth: depth - 1) { return found } }
             return nil
         }
-        let button = try #require(search(AXUIElementCreateApplication(pid), depth: 12), "no button \"\(title)\" in the host's windows")
+        var found: AXUIElement?
+        // SwiftUI builds its accessibility tree only after the first question about it.
+        for _ in 0..<30 {
+            found = search(AXUIElementCreateApplication(pid), depth: 12)
+            if found != nil { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let button = try #require(found, "no button \"\(title)\" in the host's windows")
         #expect(AXUIElementPerformAction(button, kAXPressAction as CFString) == .success)
     }
 }

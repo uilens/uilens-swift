@@ -11,7 +11,7 @@ struct SessionView: View {
 
     var body: some View {
         if let manager = session.manager {
-            ManagerView(state: manager, reload: session.reload.status) { FindTestsView(session: session) }
+            ManagerView(state: manager, reload: session.shownStatus) { FindTestsView(session: session) }
         } else {
             FirstBuildView(session: session)
         }
@@ -61,6 +61,9 @@ struct PreviewBar: View {
                 if session.isBuilding {
                     ProgressView().controlSize(.mini)
                     Button("Cancel Build") { session.cancelBuild() }.accessibilityIdentifier("uilens.build.cancel")
+                } else if let packages = session.missingPackages {
+                    Label("Packages have to be downloaded", systemImage: "arrow.down.circle").foregroundStyle(ManagerColors.textSecondary).help(packages)
+                    DownloadButton(session: session)
                 } else if session.isCancelled {
                     Text("Build cancelled").foregroundStyle(ManagerColors.textSecondary)
                     Button("Build Again") { session.rebuild() }.accessibilityIdentifier("uilens.build.again")
@@ -85,6 +88,15 @@ struct PreviewBar: View {
     }
 }
 
+private struct DownloadButton: View {
+    let session: ProjectSession
+    var body: some View {
+        Button("Download Packages") { session.downloadAndBuild() }
+            .help("Downloads \(session.missingPackages ?? "them") and builds the preview host")
+            .accessibilityIdentifier("uilens.build.download")
+    }
+}
+
 /// Shown until the first host is connected.
 struct FirstBuildView: View {
     let session: ProjectSession
@@ -96,6 +108,10 @@ struct FirstBuildView: View {
                 Label("Build cancelled", systemImage: "stop.circle").font(ManagerType.heading)
                 Text("\(session.project.config.name) is built again when you save a file.").font(ManagerType.caption).foregroundStyle(ManagerColors.textSecondary)
                 Button("Build Again") { session.rebuild() }.accessibilityIdentifier("uilens.build.again")
+            } else if let packages = session.missingPackages {
+                Label("Packages have to be downloaded", systemImage: "arrow.down.circle").font(ManagerType.heading)
+                ScrollView { Text(packages).font(ManagerType.code).textSelection(.enabled) }.frame(maxWidth: 640, maxHeight: 200).fixedSize(horizontal: false, vertical: true)
+                DownloadButton(session: session)
             } else if !session.isBuilding, status?.phase == .failed || session.problem != nil {
                 Label("The preview host of \(session.project.config.name) is not running", systemImage: "exclamationmark.triangle.fill")
                     .font(ManagerType.heading)
