@@ -92,6 +92,34 @@ public struct MetricId: RawRepresentable, Hashable, Sendable, Codable, Comparabl
     public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
 }
 
+/// The metrics a host reports. Exact definitions: `docs/profiling.md`.
+extension MetricId {
+    public static let mountCreate = MetricId(rawValue: "mount.create")
+    public static let mountLayout = MetricId(rawValue: "mount.layout")
+    public static let mountCommit = MetricId(rawValue: "mount.commit")
+    public static let mountFrame = MetricId(rawValue: "mount.frame")
+    public static let mountReady = MetricId(rawValue: "mount.ready")
+    public static let mountTeardown = MetricId(rawValue: "mount.teardown")
+    public static let updateHandler = MetricId(rawValue: "update.handler")
+    public static let updateLayout = MetricId(rawValue: "update.layout")
+    public static let updateCommit = MetricId(rawValue: "update.commit")
+    public static let updateFrame = MetricId(rawValue: "update.frame")
+    public static let frameInterval = MetricId(rawValue: "frames.interval")
+    public static let frameRate = MetricId(rawValue: "frames.rate")
+    public static let framesDropped = MetricId(rawValue: "frames.dropped")
+    public static let frameHitch = MetricId(rawValue: "frames.hitch")
+    public static let mainLongestTurn = MetricId(rawValue: "main.longest-turn")
+    public static let mainBusy = MetricId(rawValue: "main.busy")
+    public static let mainStalls = MetricId(rawValue: "main.stalls")
+    public static let processCPU = MetricId(rawValue: "process.cpu")
+    public static let processFootprint = MetricId(rawValue: "process.footprint")
+    public static let processFootprintPeak = MetricId(rawValue: "process.footprint.peak")
+    public static let processFootprintDelta = MetricId(rawValue: "process.footprint.delta")
+    public static let layoutPasses = MetricId(rawValue: "layout.passes")
+    public static let displayPasses = MetricId(rawValue: "display.passes")
+    public static let bodyEvaluations = MetricId(rawValue: "swiftui.body")
+}
+
 /// How far a number can be trusted. Absence is stated, never written as zero.
 public enum Availability: Hashable, Sendable {
     case measured
@@ -198,6 +226,8 @@ public struct ProfileContext: Hashable, Sendable, Codable {
 /// A finished run with every raw sample, so any summary can be recomputed.
 public struct ProfileReport: Hashable, Sendable, Codable {
     public static let schemaVersion = 1
+    /// The host ends a run that would grow past this, so that a report fits one wire frame.
+    public static let maxSamples = 120_000
     public enum Outcome: String, Hashable, Sendable, Codable { case completed, cancelled, timedOut = "timed-out", failed }
 
     public var schemaVersion: Int
