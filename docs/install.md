@@ -64,10 +64,10 @@ From a project: delete what `init` added, and the `.uilens/` line in `.gitignore
 rm -rf uilens.json UILensPreview .uilens
 ```
 
-From the Mac: quit UILens, delete `UILens.app` and the link if you made one, then what macOS keeps for the application. The first command lists it, the others remove it.
+From the Mac: quit UILens, delete `UILens.app` and the link if you made one, then its builds of preview hosts, its saved state and what macOS keeps for the application. The first command lists them, the others remove them.
 
 ```bash
-ls -d ~/Library/*/io.github.uilens.desktop*
+ls -d ~/Library/*/io.github.uilens.desktop* ~/Library/Caches/UILens ~/Library/Application\ Support/UILens
 ```
 
 ```bash
@@ -75,7 +75,7 @@ defaults delete io.github.uilens.desktop
 ```
 
 ```bash
-rm -rf ~/Library/*/io.github.uilens.desktop*
+rm -rf ~/Library/*/io.github.uilens.desktop* ~/Library/Caches/UILens ~/Library/Application\ Support/UILens
 ```
 
 ## Known limitations of the alpha

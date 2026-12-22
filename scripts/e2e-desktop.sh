@@ -27,6 +27,8 @@ project="$work/CleanKit"
 component="$project/Sources/CleanKit/PriceTag.swift"
 app_pid=
 missing=0
+# Foundation ignores HOME and follows CFFIXED_USER_HOME, so caches and settings of this run stay in
+# $work, and a build cannot lean on what this Mac has cached.
 
 # Everything macOS keeps for an application outside its own directories.
 traces() { ls -d "$HOME"/Library/*/io.github.uilens.desktop* 2>/dev/null || true; }
@@ -63,8 +65,8 @@ fail() {
 uilens() {
   local limit="$1"; shift
   status=0
-  # macOS has no timeout(1). HOME is empty, so the build cannot lean on this Mac's SwiftPM caches.
-  (cd "$project" && HOME="$work/home" TMPDIR="$work/tmp/" UILENS_STATE_DIR="$state" \
+  # macOS has no timeout(1).
+  (cd "$project" && HOME="$work/home" CFFIXED_USER_HOME="$work/home" TMPDIR="$work/tmp/" UILENS_STATE_DIR="$state" \
     perl -e 'alarm shift; exec @ARGV or die' "$limit" "$cli" "$@") > "$work/uilens-$1.log" 2>&1 || status=$?
 }
 
@@ -96,7 +98,7 @@ pass "UILens $version, $(du -sk "$app" | cut -f 1) KB"
 
 stage "Launch without compiling"
 launched="$(python3 -c 'import time; print(time.time())')"
-open -g -n "$app" --env "HOME=$work/home" --env "TMPDIR=$work/tmp/" --env "UILENS_STATE_DIR=$state" \
+open -g -n "$app" --env "HOME=$work/home" --env "CFFIXED_USER_HOME=$work/home" --env "TMPDIR=$work/tmp/" --env "UILENS_STATE_DIR=$state" \
   --stdout "$work/desktop.log" --stderr "$work/desktop.log" --args --state-dir "$state" || fail "macOS did not open the application"
 for ((i = 0; i < 100; i++)); do app_pid="$(pgrep -f "^$app/Contents/MacOS/UILensApp" | head -1 || true)"; [ -n "$app_pid" ] && break; sleep 0.1; done
 alive "$app_pid" || fail "no process"
@@ -234,11 +236,11 @@ stage "Disconnect and uninstall"
 git -C "$project" checkout -q -- .
 rm -rf "$project/uilens.json" "$project/UILensPreview" "$project/.uilens" "$project/.build"
 [ -z "$(changes)" ] || fail "the project still differs: $(changes)"
-rm -rf "$app" "$state"
+rm -rf "$app" "$state" "$work/home/Library/Caches/UILens" "$work/home/Library/Application Support/UILens"
 left="$(new_traces)"
 remove_traces
 [ -z "$(new_traces)" ] || fail "cannot remove $(new_traces)"
-strays="$(cd "$work" && find . -mindepth 1 -maxdepth 3 -iname '*uilens*' ! -name '*.log' || true)"
+strays="$(cd "$work" && find . -mindepth 1 -maxdepth 5 -iname '*uilens*' ! -name '*.log' || true)"
 [ -z "$strays" ] || fail "files are left: $strays"
 pass "removed${left:+, also what macOS keeps: ${left//$HOME/~}}"
 
