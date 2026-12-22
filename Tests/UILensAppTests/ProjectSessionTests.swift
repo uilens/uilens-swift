@@ -63,6 +63,8 @@ private final class Workshop: @unchecked Sendable {
     private(set) var builds: [HostProcess.Configuration] = []
     private(set) var facts: [HostLauncher] = []
     private var blocked = 0
+    private(set) var downloads: [Bool] = []
+    var needsPackages = false
     private var still: Data?
     init(_ catalogs: CatalogPayload?...) { self.catalogs = catalogs }
 
@@ -82,7 +84,14 @@ private final class Workshop: @unchecked Sendable {
 
     private struct Builder: ProjectHostBuilding {
         let shop: Workshop
+        let mayDownload: Bool
         func build(configuration: HostProcess.Configuration, onLine: (@Sendable (String) -> Void)?) async -> HostBuildOutcome {
+            shop.lock.withLock { shop.downloads.append(mayDownload) }
+            if shop.needsPackages, !mayDownload {
+                var outcome = HostBuildOutcome(artifact: nil, result: CommandResult(status: 1, output: "This project depends on:\n  https://example.com/kit\nTo download them, run: uilens build --resolve"), diagnostics: [], command: "", reused: false)
+                outcome.needsDownload = true
+                return outcome
+            }
             let failure = shop.lock.withLock { shop.builds.append(configuration); return shop.failures.isEmpty ? nil : shop.failures.removeFirst() }
             // A compiler that only ends when it is stopped.
             if shop.lock.withLock({ shop.blocked > 0 ? { shop.blocked -= 1; return true }() : false }) {
@@ -96,7 +105,7 @@ private final class Workshop: @unchecked Sendable {
 
     var tools: ProjectSession.Tools {
         var tools = ProjectSession.Tools()
-        tools.builder = { [self] _, _ in Builder(shop: self) }
+        tools.builder = { [self] _, _, mayDownload in Builder(shop: self, mayDownload: mayDownload) }
         tools.facts = { [self] _ in ("Swift 6", "launch-\(launches + 1)") }
         tools.launch = { [self] _, launcher in
             lock.withLock {
@@ -336,6 +345,40 @@ struct ProjectSessionTests {
         #expect(status.phase == .idle && status.generation == 1 && status.hostPID == shop.last!.hello.process.pid)
         #expect(shop.launches == 1 && session.hostPhase == .running && !shop.last!.isClosed)
         await session.stop()
+    }
+
+    @Test func nothingIsDownloadedWithoutAClick() async throws {
+        let shop = Workshop(catalog()), session = try session(shop)
+        defer { try? FileManager.default.removeItem(at: root) }
+        shop.needsPackages = true
+        session.start()
+        try await eventually("the packages are named") { session.missingPackages != nil && session.shownStatus != nil }
+        #expect(session.missingPackages == "This project depends on:\n  https://example.com/kit")
+        #expect(session.shownStatus?.phase != .failed && !session.isBuilding)
+        session.downloadAndBuild()
+        try await eventually("connected") { session.stills[one] != nil }
+        #expect(session.missingPackages == nil)
+        // The permission does not outlive the build it was given for.
+        session.rebuild()
+        try await eventually("asked again") { session.missingPackages != nil }
+        #expect(shop.downloads == [false, true, false] && session.hostPhase == .running)
+        await session.stop()
+    }
+
+    @Test func theSameProjectTwiceIsOneSession() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let shop = Workshop(catalog()), folder = try folder("App"), link = root.appendingPathComponent("Link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder)
+        var options = DesktopOptions(["app", "--state-dir", state.path])
+        options.project = folder
+        let model = DesktopModel(options: options, tools: shop.tools), session = try #require(model.current)
+        model.open(URL(fileURLWithPath: folder.path + "/", isDirectory: true))
+        model.open(link)
+        model.open(folder.appendingPathComponent("uilens.json"))
+        #expect(model.projects.count == 1 && model.current === session && model.problem == nil)
+        try await eventually("connected") { session.stills[one] != nil }
+        #expect(shop.builds.count == 1 && shop.launches == 1)
+        await model.stop()
     }
 
     @Test func theConfigurationIsKeptAndReplacesARunningBuild() async throws {

@@ -19,7 +19,11 @@ final class ProjectSession: Identifiable {
     /// How a session reaches the outside; tests put their own in.
     struct Tools: Sendable {
         /// Asked for every build, so another simulator needs no new session.
-        var builder: @Sendable (Project, _ simulator: String?) -> any ProjectHostBuilding = { UILensProject.HostBuilder(project: $0, simulator: $1) }
+        var builder: @Sendable (Project, _ simulator: String?, _ mayDownload: Bool) -> any ProjectHostBuilding = {
+            var builder = UILensProject.HostBuilder(project: $0, simulator: $1)
+            builder.resolves = $2
+            return builder
+        }
         /// Asked for every launch: the project moves to other commits, and Xcode gets updated, while
         /// the desktop is open.
         var facts: @Sendable (Project) async -> (toolchain: String?, commit: String?) = { project in
@@ -54,6 +58,10 @@ final class ProjectSession: Identifiable {
     private(set) var isBuilding = false
     /// The last build was stopped by the person, and nothing has been built since.
     private(set) var isCancelled = false
+    /// Why packages have to be downloaded before the host can be built, with their names. Nothing is
+    /// downloaded until the person says so.
+    private(set) var missingPackages: String?
+    @ObservationIgnored private var mayDownload = false
     let reload: ReloadMonitor
     let controller: ReloadController
     var simulator: String? { didSet { if simulator != oldValue { rebuild(replacingRunning: true) } } }
@@ -91,7 +99,7 @@ final class ProjectSession: Identifiable {
 
     /// There is a picture of the selected story, or a reason why there is none.
     var isSettled: Bool {
-        guard let manager else { return problem != nil || isCancelled || reload.status?.phase == .failed }
+        guard let manager else { return problem != nil || isCancelled || missingPackages != nil || reload.status?.phase == .failed }
         guard let story = manager.selected else { return true }
         return stills[story] != nil || problem != nil || (statuses[story].map { $0.phase != .mounted } ?? false)
     }
@@ -122,6 +130,18 @@ final class ProjectSession: Identifiable {
         }
     }
 
+    func downloadAndBuild() {
+        mayDownload = true
+        rebuild()
+    }
+
+    /// The last build as the manager shows it: waiting for a permission is not a failure of the code.
+    var shownStatus: ReloadStatus? {
+        var status = reload.status
+        if missingPackages != nil, status?.phase == .failed { status?.phase = .idle }
+        return status
+    }
+
     /// The host stays as it is; the next change builds again.
     func cancelBuild() { Task { await watcher?.cancelBuild() } }
 
@@ -140,12 +160,19 @@ final class ProjectSession: Identifiable {
 
     fileprivate func build() async -> CommandResult {
         buildOutput = []
-        (isBuilding, isCancelled) = (true, false)
+        (isBuilding, isCancelled, missingPackages) = (true, false, nil)
         defer { isBuilding = false }
-        let outcome = await tools.builder(project, simulator).build(configuration: configuration) { [weak self] line in Task { @MainActor in self?.append(line) } }
+        // The permission is for one build.
+        let mayDownload = mayDownload
+        self.mayDownload = false
+        let outcome = await tools.builder(project, simulator, mayDownload).build(configuration: configuration) { [weak self] line in Task { @MainActor in self?.append(line) } }
         guard let artifact = outcome.artifact else {
             // The watcher stops a build by cancelling the task this runs in.
             isCancelled = Task.isCancelled
+            if outcome.needsDownload, !isCancelled {
+                // The last line is advice for people at a terminal; here there is a button.
+                missingPackages = outcome.result.output.split(separator: "\n").filter { !$0.contains("uilens build --resolve") }.suffix(20).map { $0.prefix(300) }.joined(separator: "\n")
+            }
             // Without an artifact there is nothing to launch, whatever the exit status says.
             return outcome.result.succeeded ? CommandResult(status: 1, output: "The build produced no preview host. " + outcome.result.output, millis: outcome.result.millis) : outcome.result
         }
