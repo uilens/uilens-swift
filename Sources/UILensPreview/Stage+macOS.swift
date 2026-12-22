@@ -2,6 +2,7 @@
 import AppKit
 import SwiftUI
 import UILensCore
+import UILensProfiler
 import UILensProtocol
 import UILensRuntime
 
@@ -142,7 +143,13 @@ final class PreviewStage {
 }
 
 /// Tells the canvas when the story wants another size, such as after a longer title.
-private final class StoryHostingView: NSHostingView<StageContent> {
+private final class StoryHostingView: NSHostingView<StageContent>, LayoutReporting {
+    var onLayout: (() -> Void)?
+    override func layout() {
+        super.layout()
+        onLayout?()
+    }
+
     override func invalidateIntrinsicContentSize() {
         super.invalidateIntrinsicContentSize()
         superview?.needsLayout = true

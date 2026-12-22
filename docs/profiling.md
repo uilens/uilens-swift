@@ -66,7 +66,7 @@ Quality: **M** measured, **E** estimated (the report says why). A metric that wa
 | `process.footprint` | bytes | | Physical footprint at the end of the iteration, `task_info` with `TASK_VM_INFO` | M |
 | `process.footprint.peak` | bytes | | Highest footprint sampled at every step and display refresh | E |
 | `process.footprint.delta` | bytes | Iteration start | Iteration end; can be negative | M |
-| `layout.passes` | count | | Layout passes of the host's `StoryContainerView`. macOS only, and only if the host mounts in one | M |
+| `layout.passes` | count | | Layout passes of the view that hosts the story. macOS only, and only if the host's view is `LayoutReporting`, as UILens Desktop's is | M |
 | `swiftui.body` | count | | Calls of `countBody()` | M |
 | `display.passes` | count | | Always `unsupported`: Core Animation draws each layer on its own and tells no container | |
 
@@ -92,7 +92,7 @@ Overhead of the profiler: [evidence](evidence/t10-profiler-overhead.md).
 ## For a preview host
 
 - Give `StoryProfiler` a `ProfileSurface` on the real preview window. `hostView` may appear in a later run-loop turn than `mount`.
-- Mount in `StoryContainerView` to get `layout.passes`.
+- Mount in `StoryContainerView`, or make your own hosting view `LayoutReporting`, to get `layout.passes`.
 - Call `StoryProfiler.noteShown` when a story is shown outside a profile.
 - The run leaves the surface empty; show the selected story again afterwards.
 

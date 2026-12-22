@@ -213,7 +213,7 @@ struct ProfileRunTests {
     @Test func whatNobodyCanSeeIsUnsupported() async throws {
         let report = try await run(request())
         #expect(report[.displayPasses].availability.reason?.contains("no public API") == true)
-        #expect(report[.layoutPasses].availability.reason?.contains("StoryContainerView") == true)
+        #expect(report[.layoutPasses].availability.reason?.contains("only macOS") == true)
         #expect(report[.bodyEvaluations].availability.reason?.contains("countBody()") == true)
         system.seesPasses = true
         #expect(try await run(request())[.layoutPasses].measured == [1, 1, 1])

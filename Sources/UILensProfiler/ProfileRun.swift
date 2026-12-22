@@ -130,7 +130,7 @@ final class ProfileRun {
         if let passes = system.layoutPasses {
             recorder.add(.layoutPasses, Double(passes))
         } else {
-            recorder.missing(.layoutPasses, .unsupported("Seen only when the host mounts the story in a StoryContainerView, which exists on macOS"))
+            recorder.missing(.layoutPasses, .unsupported("Seen only when the host shows the story in a view that reports them, which only macOS allows"))
         }
         if let before, let after = system.usage() {
             recorder.add(.processCPU, (after.cpuSeconds - before.cpuSeconds) * 1000)

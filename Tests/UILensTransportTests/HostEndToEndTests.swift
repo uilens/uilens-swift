@@ -103,6 +103,7 @@ struct HostEndToEndTests {
             let frames = try #require(report.series.first { $0.metric.rawValue == "frames.interval" })
             print("profile: \(report.outcome.rawValue), frame intervals \(frames.availability), n \(frames.measured.count)")
             if !locked { #expect(frames.availability == .measured && !frames.measured.isEmpty) }
+            #expect(report.series.first { $0.metric == .layoutPasses }?.availability == .measured)
         }
 
         kill(pid, SIGKILL)

@@ -160,7 +160,7 @@ final class LiveSystem: NSObject, ProfileSystem {
         #if os(macOS)
         if container !== view {
             container?.onLayout = nil
-            container = view as? StoryContainerView
+            container = view as? any LayoutReporting
             container?.onLayout = { [weak self] in self?.passes += 1 }
         }
         #endif
@@ -177,7 +177,7 @@ final class LiveSystem: NSObject, ProfileSystem {
     }
 
     #if os(macOS)
-    private weak var container: StoryContainerView?
+    private weak var container: (any LayoutReporting)?
     private var passes = 0
     var layoutPasses: Int? {
         get { container == nil ? nil : passes }
