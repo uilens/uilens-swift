@@ -48,7 +48,7 @@ let package = Package(
         // `uilens.json`, project detection, onboarding plan, host builds and their cache.
         .target(name: "UILensProject", dependencies: ["UILensCore", "UILensProtocol", "UILensWatch"]),
         .executableTarget(name: "UILensApp", dependencies: [
-            "UILensCore", "UILensRuntime", "UILensManager", "UILensProtocol", "UILensTransport", "UILensProfile", "UILensProject", "UILensWatch", "UILensTestProbe",
+            "UILensCore", "UILensRuntime", "UILensManager", "UILensDesktop", "UILensProtocol", "UILensTransport", "UILensProfile", "UILensProject", "UILensWatch", "UILensTestProbe",
         ]),
         // Mode B: watch, rebuild, relaunch. Foundation only, so the CLI never links SwiftUI.
         .target(name: "UILensWatch", dependencies: ["UILensCore"]),
@@ -78,6 +78,7 @@ let package = Package(
         .testTarget(name: "UILensRuntimeTests", dependencies: ["UILensRuntime", "UILensManager"]),
         .testTarget(name: "UILensProtocolTests", dependencies: ["UILensProtocol", "UILensCore"]),
         .testTarget(name: "UILensTransportTests", dependencies: ["UILensTransport", "UILensProtocol"]),
+        .testTarget(name: "UILensAppTests", dependencies: ["UILensApp", "UILensManager", "UILensProtocol", "UILensProject", "UILensTransport", "UILensWatch"]),
         .testTarget(name: "UILensProfileTests", dependencies: ["UILensProfile", "UILensProtocol", "UILensManager"]),
         .testTarget(name: "UILensProfilerTests", dependencies: ["UILensProfiler", "UILensProfile", "UILensRuntime"]),
         .testTarget(name: "UILensProjectTests", dependencies: ["UILensProject"]),
