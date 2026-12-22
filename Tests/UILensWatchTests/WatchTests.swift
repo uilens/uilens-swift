@@ -136,6 +136,20 @@ final class FakeBuilder: HostBuilder, @unchecked Sendable {
     }
 }
 
+/// Takes a while and, like a compiler, stops when its task is cancelled.
+actor SlowBuilder: HostBuilder {
+    nonisolated let summary = "slow"
+    private(set) var started = 0, cancelled = 0
+    func build() async -> CommandResult {
+        started += 1
+        do { try await Task.sleep(for: .milliseconds(300)) } catch {
+            cancelled += 1
+            return CommandResult(status: 130, output: "Cancelled")
+        }
+        return CommandResult(status: 0, output: "")
+    }
+}
+
 actor FakeHost: PreviewHost {
     let directory: URL
     private(set) var launches: [Date?] = []
@@ -188,6 +202,30 @@ struct WatcherTests {
         let timings = try String(contentsOf: directory.appendingPathComponent(ReloadFiles.timings), encoding: .utf8)
         #expect(timings.contains("first-build") && timings.contains("\"build\""))
         await watcher.stop()
+    }
+
+    @Test func aSaveDuringABuildWaitsAndDoesNotStopIt() async throws {
+        let builder = SlowBuilder(), host = FakeHost(directory: directory)
+        let watcher = ReloadWatcher(filter: PathFilter(roots: ["/r"]), builder: builder, host: host, debounce: 0.02, log: { _ in })
+        let first = Task { await watcher.start() }
+        try await waitFor { await builder.started == 1 }
+        await watcher.filesChanged(["/r/A.swift"])
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(await builder.started == 1, "one build at a time, the first one included")
+        await first.value
+        try await waitFor { await builder.started == 2 }
+        await watcher.filesChanged(["/r/B.swift"])
+        try await waitFor { try status().generation == 3 }
+        #expect(await builder.started == 3)
+        #expect(await builder.cancelled == 0)
+        #expect(try status().phase == .succeeded)
+
+        await watcher.hostChanged(pid: nil)
+        #expect(try status().hostPID == nil)
+        await watcher.filesChanged(["/r/C.swift"])
+        try await waitFor { await builder.started == 4 }
+        await watcher.stop()
+        try await waitFor { await builder.cancelled == 1 }
     }
 
     @Test func pauseAndManualReloadComeFromTheControlFile() async throws {

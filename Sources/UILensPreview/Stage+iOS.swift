@@ -39,6 +39,9 @@ final class PreviewStage {
     var contentSize: CGSize { controller.sizeThatFits(in: CGSize(width: CGFloat.infinity, height: .infinity)) }
     var scale: Double { controller.traitCollection.displayScale }
     func place(_ placement: UILensProtocol.WindowPlacement) {}
+    /// The host is the app in front of the simulator, so its story is always on screen.
+    func beginMeasuring() async {}
+    func endMeasuring() {}
 
     func commit() async {
         controller.view.layoutIfNeeded()

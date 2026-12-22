@@ -18,6 +18,9 @@ final class PreviewStage {
     /// The desktop is this process's parent, as nothing else sets the variables it was started with.
     private let desktop = getppid()
     private var observer: (any NSObjectProtocol)?
+    private var isMeasuring = false
+    /// Whether the window stays when a measurement that needed it is over.
+    private var isWanted = false
 
     init(title: String) {
         storyView = hosting
@@ -59,7 +62,11 @@ final class PreviewStage {
     // MARK: Window
 
     func place(_ placement: UILensProtocol.WindowPlacement) {
-        guard placement.visible else { window.orderOut(nil); return }
+        isWanted = placement.visible
+        guard placement.visible else {
+            if !isMeasuring { window.orderOut(nil) }
+            return
+        }
         let main = NSScreen.screens.first?.frame ?? .zero
         // Numbers from the wire: a window that is off every screen or without an area cannot be found again.
         let size = CGSize(width: min(max(placement.width, 160), 8192), height: min(max(placement.height, 120), 8192))
@@ -74,10 +81,28 @@ final class PreviewStage {
         followDesktop()
     }
 
+    /// The system draws no frames for a window that nobody can see, so there is nothing to measure
+    /// in it. Puts the window in front of everything, without taking the focus.
+    func beginMeasuring() async {
+        isWanted = window.isVisible
+        isMeasuring = true
+        if !isWanted { window.center() }
+        window.level = .floating
+        window.orderFrontRegardless()
+        // The window server tells a moment later. Behind the lock screen it never does, and then the
+        // report says that frames were not available.
+        for _ in 0..<50 where !window.occlusionState.contains(.visible) { try? await Task.sleep(for: .milliseconds(20)) }
+    }
+
+    func endMeasuring() {
+        isMeasuring = false
+        if isWanted { followDesktop() } else { window.orderOut(nil) }
+    }
+
     /// Above the desktop while the person works in it, so that using a control does not bury the
     /// preview. In any other app it is an ordinary window, right above the desktop's.
     private func followDesktop() {
-        guard window.isVisible, let front = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return }
+        guard !isMeasuring, window.isVisible, let front = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return }
         guard front != desktop, front != getpid() else { window.level = .floating; return }
         guard window.level != .normal else { return }
         window.level = .normal
