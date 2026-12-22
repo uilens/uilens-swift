@@ -36,7 +36,7 @@ import AppKit
 
 /// Shows `view` in a small window that never takes the keyboard. Close it when done.
 @MainActor
-public func openFixtureWindow(showing view: NSView) -> NSWindow {
+public func openFixtureWindow(showing view: NSView) async -> NSWindow {
     NSApplication.shared.setActivationPolicy(.accessory)
     let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 800, height: 600)
     let window = NSPanel(contentRect: NSRect(x: screen.maxX - 340, y: screen.minY + 20, width: 320, height: 200),
@@ -48,9 +48,18 @@ public func openFixtureWindow(showing view: NSView) -> NSWindow {
     window.level = .floating
     window.contentView = view
     window.orderFrontRegardless()
-    // The window server tells later whether the window can be seen, and never does on a locked screen.
+    // The window server says with an event that the window can be seen, and never does on a locked
+    // screen. A test process has nobody who handles events.
+    let app = NSApplication.shared
+    if !app.isRunning { app.finishLaunching() }
     let end = Date(timeIntervalSinceNow: 1)
-    while !window.occlusionState.contains(.visible), Date() < end { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01)) }
+    while !window.occlusionState.contains(.visible), Date() < end {
+        if app.isRunning {
+            try? await Task.sleep(for: .milliseconds(10))
+        } else if let event = app.nextEvent(matching: .any, until: Date(timeIntervalSinceNow: 0.01), inMode: .default, dequeue: true) {
+            app.sendEvent(event)
+        }
+    }
     return window
 }
 #else
@@ -82,7 +91,7 @@ public final class StoryContainerView: UIView {
 }
 
 @MainActor
-public func openFixtureWindow(showing view: UIView) -> UIWindow {
+public func openFixtureWindow(showing view: UIView) async -> UIWindow {
     let scene = UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first!
     let window = UIWindow(windowScene: scene)
     let controller = UIViewController()

@@ -25,7 +25,7 @@ final class LiveProfileTests {
 
     func run(_ story: String, _ scenario: ProfileScenario = .mount, warmup: Int = 1, iterations: Int = 3, args: [String: ArgValue] = [:],
              timeoutMillis: Int = 60_000, progress: @escaping @MainActor (Int, Int) -> Void = { _, _ in }) async throws -> ProfileReport {
-        let window = openFixtureWindow(showing: surface.container)
+        let window = await openFixtureWindow(showing: surface.container)
         #if os(macOS)
         defer { window.close() }
         isVisible = window.occlusionState.contains(.visible)

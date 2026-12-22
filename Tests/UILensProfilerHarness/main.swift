@@ -39,7 +39,7 @@ func profile(_ request: ProfileRequest, on surface: FixtureSurface) async throws
 @MainActor
 func run(_ arguments: [String]) async throws {
     let surface = FixtureSurface()
-    let window = openFixtureWindow(showing: surface.container)
+    let window = await openFixtureWindow(showing: surface.container)
     defer { window.close() }
     switch arguments.first {
     case "profile" where arguments.count >= 3:
