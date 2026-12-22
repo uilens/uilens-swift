@@ -236,9 +236,12 @@ public struct OnboardingPlan: Sendable {
             plan.changes.append(FileChange(path: ignore, before: text, after: text.replacingCharacters(in: range, with: "")))
         }
         let known = Set(record.created.keys)
-        for file in SourceTree.files(in: root.appendingPathComponent(PreviewTemplate.directory)) ?? [] {
-            let path = PreviewTemplate.directory + file.path.dropFirst(root.appendingPathComponent(PreviewTemplate.directory).path.count)
-            if !known.contains(path) { plan.notes.append("Kept \(path): uilens init did not make it") }
+        // Relative names from the enumerator itself: /var and /private/var name the same directory.
+        for case let file as String in FileManager.default.enumerator(atPath: root.appendingPathComponent(PreviewTemplate.directory).path) ?? .init() {
+            let path = "\(PreviewTemplate.directory)/\(file)"
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: root.appendingPathComponent(path).path, isDirectory: &isDirectory), !isDirectory.boolValue, !known.contains(path) else { continue }
+            plan.notes.append("Kept \(path): uilens init did not make it")
         }
         return plan
     }

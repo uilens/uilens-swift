@@ -88,6 +88,11 @@ struct DiagnosticParserTests {
         #expect(errors[1].file.hasSuffix("Notice.xib") && errors[1].line == 7 && errors[1].column == 0)
     }
 
+    @Test func readsColoredOutput() {
+        let output = "\u{1B}[1m/work/Kit/A.swift:3:7: \u{1B}[0m\u{1B}[0;1;31merror: \u{1B}[0m\u{1B}[1mno such thing\u{1B}[0m\u{1B}[0m"
+        #expect(DiagnosticParser.errors(in: output) == [ReloadStatus.Diagnostic(file: "/work/Kit/A.swift", line: 3, column: 7, message: "no such thing")])
+    }
+
     @Test func readsTheNewBuildSystemFormat() {
         let output = """
         error: /tmp/uilens/Kit/Sources/DesignSystemKit/SwiftUI/DSCard.swift:34:13 expected initial value after '='

@@ -39,9 +39,9 @@ public struct SwiftPackage: Hashable, Sendable {
         guard FileManager.default.fileExists(atPath: directory.appendingPathComponent(manifest).path) else {
             throw ProjectError("\(directory.path) has no \(manifest)")
         }
-        // Without a scratch directory of its own SwiftPM would create .build in the package.
-        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("uilens-describe-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: scratch) }
+        // Without a scratch directory of its own SwiftPM would create .build in the package. Always the
+        // same one, because SwiftPM leaves a lock file behind for every name.
+        let scratch = HostBuilder.cache.appendingPathComponent("manifests/\(Project.id(for: directory))")
         let result = await Command.run(["swift", "package", "--package-path", directory.path, "--scratch-path", scratch.path,
                                         "--disable-automatic-resolution", "describe", "--type", "json"])
         guard result.succeeded else {
