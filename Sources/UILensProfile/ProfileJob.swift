@@ -203,7 +203,11 @@ public struct ProfileJob: Sendable {
             return Exit.failed
         }
         for summary in report.summaries { say(Self.line(summary)) }
-        if !report.spans.isEmpty { say("\(report.spans.count) stalls, longest \(MetricUnit.milliseconds.text(report.spans.map(\.durationMillis).max() ?? 0))") }
+        if let longest = report.spans.map(\.durationMillis).max() {
+            // The summary above leaves the warm-up out, this list does not.
+            let warmup = report.spans.count { $0.iteration < report.request.warmup }
+            say("Main-thread stalls in the whole run: \(report.spans.count), longest \(MetricUnit.milliseconds.text(longest))" + (warmup > 0 ? ", \(warmup) in the warm-up" : ""))
+        }
         if let baseline { compare(ProfileComparison(baseline: baseline, candidate: report)) }
         say("Report: \(output.path)" + (csv.map { "\nSamples: \($0.path)" } ?? ""))
         if cancelled || report.outcome == .cancelled { say("Cancelled: the report holds only what was measured until then"); return Exit.cancelled }

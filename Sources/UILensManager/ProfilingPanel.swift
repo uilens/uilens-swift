@@ -31,7 +31,7 @@ struct ProfilingPanel: View {
                     if let run = ProfilingStatus.run(model.phase) {
                         ProfilingBanner(status: run, progress: progress).accessibilityIdentifier("uilens.profiling.status")
                     }
-                    ProfilingSetupForm(model: model, args: specs, expanded: $showSetup)
+                    ProfilingSetupForm(model: model, args: specs, interactions: state.selected.flatMap(state.registry.story)?.apple.interactions ?? [], expanded: $showSetup)
                     if let report = model.report {
                         ProfilingResults(model: model, report: report, selected: state.selected, load: { importing = $0 })
                     } else if model.phase == .idle, model.canStart {
@@ -151,6 +151,7 @@ struct ProfilingBanner: View {
 struct ProfilingSetupForm: View {
     @Bindable var model: ProfilingModel
     let args: [ArgSpec]
+    let interactions: [String]
     @Binding var expanded: Bool
 
     var body: some View {
@@ -171,7 +172,12 @@ struct ProfilingSetupForm: View {
                     }
                     row("Values") { text("value, value", "Values to alternate, separated by commas", $model.setup.values, id: "values") }
                 case .interaction:
-                    row("Name") { text("declared by the story", "Interaction name", $model.setup.interaction, id: "interaction") }
+                    row("Name") {
+                        if interactions.isEmpty { Text("This story declares no interactions").font(ManagerType.caption).foregroundStyle(ManagerColors.textSecondary) } else {
+                            Picker("Interaction", selection: $model.setup.interaction) { ForEach(interactions, id: \.self) { Text($0).tag($0) } }
+                                .labelsHidden().fixedSize().accessibilityIdentifier("uilens.profiling.interaction")
+                        }
+                    }
                 case .observe:
                     row("Duration") { number("Duration of one iteration in milliseconds", $model.setup.durationMillis, unit: "ms each", id: "duration") }
                 }
@@ -184,6 +190,9 @@ struct ProfilingSetupForm: View {
         }
         .onChange(of: args.map(\.name), initial: true) { chooseArg() }
         .onChange(of: model.setup.arg) { suggest() }
+        .onChange(of: interactions, initial: true) {
+            if !interactions.contains(model.setup.interaction) { model.setup.interaction = interactions.first ?? "" }
+        }
     }
 
     /// Another story has other args; a name it lacks would only fail at the start.
@@ -247,7 +256,7 @@ struct ProfilingResults: View {
                     if model.summaries.isEmpty { note("The report has no metrics.") }
                 }
             }
-            section("Stalls") { StallList(spans: report.spans) }
+            section("Stalls") { StallList(spans: report.spans, warmup: report.request.warmup) }
             section("Comparison") { comparison }
             section("Budgets") { budgets }
         }
@@ -414,6 +423,7 @@ struct MetricRow: View {
 /// Spans the host reported, longest first, because those are the ones to look at.
 struct StallList: View {
     let spans: [ProfileSpan]
+    let warmup: Int
     static let limit = 50
 
     var body: some View {
@@ -424,7 +434,7 @@ struct StallList: View {
                     Text(MetricUnit.milliseconds.text(span.durationMillis)).foregroundStyle(ManagerColors.textPrimary).monospacedDigit().lineLimit(1).frame(width: 72, alignment: .leading)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(span.name).foregroundStyle(ManagerColors.textPrimary).lineLimit(1)
-                        Text("iteration \(span.iteration), \(MetricUnit.milliseconds.text(span.startMillis)) after the start").monospacedDigit().lineLimit(1)
+                        Text("\(span.iteration < warmup ? "warm-up iteration" : "iteration") \(span.iteration), \(MetricUnit.milliseconds.text(span.startMillis)) after the start").monospacedDigit().lineLimit(1)
                     }
                 }
                 .accessibilityElement(children: .combine)

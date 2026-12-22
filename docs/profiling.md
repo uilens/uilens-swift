@@ -74,8 +74,8 @@ Quality: **M** measured, **E** estimated (the report says why). A metric that wa
 
 ## Reading the numbers
 
-- **Waiting is in the times.** AppKit lays out in a display cycle, so `mount.layout` and what follows contain up to about one refresh of waiting. For the cost of a fast component compare `main.busy`; it has no waiting in it.
-- **Phase.** Every iteration but the first starts right after a display refresh, so that this wait is the same every time, and `*.frame` values gather near whole refresh periods. A real event comes at any moment of a refresh. In a window that cannot be seen there is no refresh to start from, and the wait varies.
+- **Waiting is in the times.** AppKit lays out in a display cycle, so `mount.layout` and what follows contain up to about one refresh of waiting. How long it waits depends on the state of the machine: the same build had a median of 1.6 ms and, minutes later, 5.8 ms. For budgets and for comparisons across sessions use `main.busy` or `process.cpu`; there is no waiting in them.
+- **Phase.** Every iteration but the first starts right after a display refresh, so `*.frame` values gather near whole refresh periods. A real event comes at any moment of a refresh. In a window that cannot be seen there is no refresh to start from.
 - **Process-wide.** CPU and memory belong to the preview host, with everything else that runs in it. They are never the cost of one view.
 - **Main thread only.** Frame metrics see refreshes the main thread missed. Core Animation runs its own animations in the render server, which goes on while the main thread is blocked, and frames the GPU finishes late are not seen.
 - **50 ms** is three refreshes at 60 Hz: ordinary work stays below it, an animation visibly stops above it. The threshold is UILens's own, not Apple's.
@@ -103,13 +103,15 @@ swift run -c release UILensProfilerHarness profile fixtures/swift-ui--fast mount
 swift run -c release UILensProfilerHarness overhead 50
 ```
 
-It profiles the fixtures of the profiler's tests in a real application and prints the report as JSON, or raw overhead samples as CSV.
+It profiles the fixtures of the profiler's tests in a real application and prints the report as JSON, or raw overhead samples as CSV. Both open a small window that does not take the focus; `overhead` needs an unlocked screen. `scripts/compare-signposts.py` compares a report with a trace of the same run.
+
+The tests on macOS check frames in this harness, because a window of a test process never counts as visible. On iOS they run in an application: `Tests/UILensProfilerIOS/project.yml` says how.
 
 ## Panel
 
 The Profiling tab measures the selected story, with its current args and environment, in the connected preview host.
 
-- **Setup**: scenario (mount, arg change, interaction, observe), warm-up and measured iterations, timeout, label. For an arg change, type the values to alternate, separated by commas.
+- **Setup**: scenario (mount, arg change, interaction, observe), warm-up and measured iterations, timeout, label. For an arg change, type the values to alternate, separated by commas. For an interaction, choose one that the story declares with `s.interaction("name") { … }`.
 - **Start** (⌘↩) and **Stop** (⌘.). A stopped run keeps what was measured and is marked cancelled.
 - **Metrics**: p50, p95, minimum, maximum and interquartile range (IQR, p75 − p25) of the measured warm iterations. Warm-up and cold samples are left out of these numbers but drawn in the chart: measured samples as dots, warm-up as rings, cold as diamonds. Open a metric for its chart, definition, mean and standard deviation.
 - A metric that could not be measured says "Unknown" and why. It is never shown as 0.

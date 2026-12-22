@@ -114,8 +114,8 @@ final class ProfileRun {
         }
     }
 
-    /// Every iteration starts in the same phase of the display. Otherwise the wait for AppKit's
-    /// display cycle, up to a whole refresh, would differ by chance and hide what a story costs.
+    /// Every iteration starts in the same phase of the display. It takes one cause of chance out of
+    /// the wait for AppKit's display cycle; how long AppKit then waits is still its own decision.
     private func alignToDisplay() async {
         // Which window it is, and whether it can be seen, shows only with the first mount.
         guard isAligned, knowsWindow else { return }
@@ -157,8 +157,8 @@ final class ProfileRun {
 
         recorder.begin(.mountTeardown, at: system.now)
         hide()
-        // Not up to a commit: asking for a layout of the emptied window makes AppKit put off the
-        // layout of the next mount by a display refresh.
+        // Not up to a commit: the layout of a window without the story is not the story's cost, and
+        // the wait for it would hide the milliseconds that are.
         if let gone = await system.turnEnd(until: limit()) {
             recorder.end(.mountTeardown, at: gone)
         } else {

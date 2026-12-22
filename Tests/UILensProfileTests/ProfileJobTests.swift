@@ -48,6 +48,7 @@ import UILensProtocol
         let request = try #require(client.requests.first)
         #expect(request.selection.args == ["count": .integer(3)] && request.scenario == .argChange(arg: "count", values: [.integer(1), .integer(2)]))
         #expect((request.warmup, request.iterations) == (1, 4))
+        #expect(result.text.contains("Main-thread stalls in the whole run: 2, longest 63.20 ms, 1 in the warm-up"))
         #expect(result.text.contains("GPU time: unknown (macOS has no public API"))
         #expect(result.text.contains("Mount to first commit: p50 8.60 ms"))
     }
