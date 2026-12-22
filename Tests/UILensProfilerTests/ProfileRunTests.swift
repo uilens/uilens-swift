@@ -45,6 +45,13 @@ struct ProfileRunTests {
         #expect(Distribution(report[.mountCreate].measured)?.p95 == 3.9063)
     }
 
+    @Test func everyMountAfterTheFirstStartsRightAfterARefresh() async throws {
+        surface.mountCost = 1.0 / 300
+        _ = try await run(request())
+        #expect(surface.mountedAt.count == 4)
+        for start in surface.mountedAt.dropFirst() { #expect(start.truncatingRemainder(dividingBy: ScriptedSystem.refresh) == 0) }
+    }
+
     @Test func onlyTheFirstMountOfAStoryInAProcessIsCold() async throws {
         let first = try await run(request("cold"))
         #expect(first[.mountLayout].samples.map(\.temperature) == [.cold, .warm, .warm, .warm])

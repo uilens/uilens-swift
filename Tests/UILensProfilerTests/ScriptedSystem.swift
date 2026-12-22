@@ -58,6 +58,8 @@ final class ScriptedSystem: ProfileSystem {
     func refresh(after time: Double, until: Double) async -> Double? {
         guard !Task.isCancelled else { return nil }
         if isVisible, let seen = refreshes.first(where: { $0.shown >= time }) { return seen.shown }
+        // As in a real run, the window is known only from a story shown in it.
+        guard commits > 0 else { pass(to: until); return nil }
         let next = (max(time, now.nextUp) / Self.refresh).rounded(.up) * Self.refresh
         guard isVisible, next <= until else { pass(to: until); return nil }
         pass(to: next)
@@ -97,6 +99,7 @@ final class ScriptedSurface: ProfileSurface {
     private(set) var instances: [StoryInstance] = []
     private(set) var hostView: NativeView?
     private(set) var mounts = 0
+    private(set) var mountedAt: [Double] = []
 
     init(_ system: ScriptedSystem) {
         self.system = system
@@ -113,6 +116,7 @@ final class ScriptedSurface: ProfileSurface {
         return instance
     }
     func mount(_ instance: StoryInstance) {
+        mountedAt.append(system.now)
         system.block(mountCost)
         mounts += 1
         hostView = NativeView()

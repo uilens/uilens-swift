@@ -75,7 +75,7 @@ Quality: **M** measured, **E** estimated (the report says why). A metric that wa
 ## Reading the numbers
 
 - **Waiting is in the times.** AppKit lays out in a display cycle, so `mount.layout` and what follows contain up to about one refresh of waiting. For the cost of a fast component compare `main.busy`; it has no waiting in it.
-- **Phase.** An iteration starts right after a display refresh, so that this wait is the same every time, and `*.frame` values gather near whole refresh periods. A real event comes at any moment of a refresh. In a window that cannot be seen there is no refresh to start from, and the wait varies.
+- **Phase.** Every iteration but the first starts right after a display refresh, so that this wait is the same every time, and `*.frame` values gather near whole refresh periods. A real event comes at any moment of a refresh. In a window that cannot be seen there is no refresh to start from, and the wait varies.
 - **Process-wide.** CPU and memory belong to the preview host, with everything else that runs in it. They are never the cost of one view.
 - **Main thread only.** Frame metrics see refreshes the main thread missed. Core Animation runs its own animations in the render server, which goes on while the main thread is blocked, and frames the GPU finishes late are not seen.
 - **50 ms** is three refreshes at 60 Hz: ordinary work stays below it, an animation visibly stops above it. The threshold is UILens's own, not Apple's.
