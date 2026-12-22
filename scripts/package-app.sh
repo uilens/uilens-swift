@@ -23,7 +23,7 @@ echo "UILens $version ($build), commit $commit"
 start=$SECONDS
 # The prefix maps keep this Mac's directory names out of assertion messages and debug information.
 flags=(-c release --arch arm64 -j 4 --package-path "$repo"
-  -Xswiftc -file-prefix-map -Xswiftc "$repo=." -Xcc "-ffile-prefix-map=$repo=.")
+  -Xswiftc -file-prefix-map -Xswiftc "$repo=." -Xcc "-ffile-prefix-map=$repo=." -Xlinker -S)
 for product in UILensApp uilens; do
   swift build "${flags[@]}" --product "$product" > "$work/build.log" 2>&1 || { tail -60 "$work/build.log" >&2; fail "$product does not build"; }
 done

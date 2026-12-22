@@ -13,7 +13,7 @@ It writes to `.build/package`:
 - `UILens.app` — the desktop, `Contents/Helpers/uilens` and `Contents/Resources/SDK`;
 - `UILens-<version>-macos-arm64.zip` and `SHA256SUMS`.
 
-The version and the protocol come from `Sources/UILensProtocol/Handshake.swift` (`scripts/version.sh`); change them there only. `Info.plist` records the commit as `UILensCommit`, with `-dirty` when the checkout had changes. The same commit with the same Xcode gives the same bytes.
+The version and the protocol come from `Sources/UILensProtocol/Handshake.swift` (`scripts/version.sh`); change them there only. `Info.plist` records the commit as `UILensCommit`, with `-dirty` when the checkout had changes. The same commit with the same Xcode gives the same application in any directory. The ZIP also records the owner of the files, so its checksum may differ between Macs.
 
 Signing is ad hoc (`codesign -s -`). No identity of the keychain is used, and there is no notarization. Changing that needs an Apple Developer account and the owner's decision.
 
