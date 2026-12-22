@@ -48,7 +48,7 @@ import UILensWatch
         let lines = OSAllocatedUnfairLock<[String]>(initialState: [])
         let first = await builder.build { line in lines.withLock { $0.append(line) } }
         guard case .executable(let host)? = first.artifact else { Issue.record("\(first.result.output)"); return }
-        #expect(!first.reused && first.command.hasPrefix("swift build --package-path ") && lines.withLock { $0.count } > 1)
+        #expect(!first.reused && first.command.hasPrefix("xcrun swift build --package-path ") && lines.withLock { $0.count } > 1)
         #expect(await Command.run([host.path]).output.contains("42"))
         #expect(try sandbox.snapshot(of: "Kit") == project, "a build wrote into the project")
         let second = await builder.build()

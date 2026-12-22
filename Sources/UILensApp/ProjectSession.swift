@@ -28,8 +28,7 @@ final class ProjectSession: Identifiable {
         /// the desktop is open.
         var facts: @Sendable (Project) async -> (toolchain: String?, commit: String?) = { project in
             async let commit = project.revision()
-            let compiler = await Command.run(["swift", "--version"])
-            return (compiler.output.split(separator: "\n").first { $0.contains("Swift version") }.map(String.init), await commit)
+            return (try? await Toolchain.current().swift, await commit)
         }
         var launch: @Sendable (HostArtifact, HostLauncher) async throws(WireFailure) -> any HostChannel = { artifact, launcher throws(WireFailure) in try await launcher.launch(artifact) }
         var debounce = 0.3

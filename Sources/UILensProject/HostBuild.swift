@@ -166,7 +166,7 @@ public struct HostBuilder: ProjectHostBuilding {
             if configuration == .optimized { builder.options += ["--configuration", "release"] }
             if let jobs { builder.options += ["--jobs", "\(jobs)"] }
             let build = builder
-            return Prepared(platform: .macOS, command: build.command, resolve: ["swift", "package", "--package-path", package.path, "--scratch-path", scratch.path, "resolve"],
+            return Prepared(platform: .macOS, command: build.command, resolve: ["xcrun", "swift", "package", "--package-path", package.path, "--scratch-path", scratch.path, "resolve"],
                             isResolved: FileManager.default.fileExists(atPath: scratch.appendingPathComponent("workspace-state.json").path),
                             artifact: { .executable($0) }, locate: { previous throws(ProjectError) in
                 // Asking SwiftPM for the directory costs about a second.
