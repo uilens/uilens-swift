@@ -211,6 +211,7 @@ extension PreviewHost: ProfileSurface {
         self.instance = instance
         stage.environment = instance.environment
         stage.show(instance)
+        StoryProfiler.noteShown(instance.id)
     }
 
     func unmount() {
