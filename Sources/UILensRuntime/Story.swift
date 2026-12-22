@@ -70,19 +70,8 @@ public struct UnsupportedContent: StoryContent {
     }
 }
 
-/// Environment a story renders in, owned by the catalog and applied by every host.
-public struct StoryEnvironment: Hashable, Sendable, Codable {
-    public enum Appearance: String, Codable, Sendable, CaseIterable { case system, light, dark }
-    public var appearance: Appearance = .system
-    public var localeIdentifier = "en_US"
-    public var rightToLeft = false
-    /// A `DynamicTypeSize` case name such as `large` or `accessibility3`.
-    public var dynamicTypeSize = "large"
-    public var reduceMotion = false
-    /// Mock clock: stories read time from here, never from the wall clock.
-    public var now = Date(timeIntervalSince1970: 1_767_225_600) // 2026-01-01T00:00:00Z
-    public init() {}
-}
+/// Lives in UILensCore because it also crosses the desktop–host protocol.
+public typealias StoryEnvironment = UILensCore.StoryEnvironment
 
 /// Handed to a story body: declares args and actions and exposes the story environment.
 @MainActor

@@ -4,8 +4,8 @@ Checked on the host below. Older OS versions are compile-checked against the dep
 
 | Item | Version checked |
 | --- | --- |
-| Xcode | 27.2 (27B52) |
-| Swift | 6.4.2 (swiftlang-6.4.2.1.9), language mode 6 |
+| Xcode | 27.3 (27C47) |
+| Swift | 6.4.4 (swiftlang-6.4.4.3.6), language mode 6 |
 | macOS host | 27.0.1 (26A434), arm64 |
 | iOS Simulator runtime | iOS 27.1 (24A94425), used from T3; its only device type is iPhone Duo |
 | Deployment floor | macOS 14, iOS 17 (Observation) |

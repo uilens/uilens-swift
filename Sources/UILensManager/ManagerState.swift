@@ -70,7 +70,7 @@ public struct ArgEdit: Hashable, Sendable {
     public let new: ArgValue
 }
 
-public enum SideTab: String, CaseIterable, Sendable { case controls, tests }
+public enum SideTab: String, CaseIterable, Sendable { case controls, tests, profiling }
 
 /// Everything the manager shows, observable by its views (KMP `ManagerState`).
 @MainActor
@@ -97,6 +97,9 @@ public final class ManagerState {
         }
     }
     @ObservationIgnored private var restoredTest: TestId?
+    /// The Profiling panel's link to a connected preview host; nil where nothing can be profiled,
+    /// such as a catalog that hosts its own stories.
+    public var profiling: ProfilingModel?
 
     /// Called once the selected story has drawn after launch: closes the change-to-preview interval.
     public func firstFrameDrawn() {

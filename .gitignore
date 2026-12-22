@@ -4,3 +4,4 @@ DerivedData/
 *.xcresult
 .uilens/
 xcuserdata/
+.rtok/
