@@ -78,6 +78,7 @@ struct StoryColumn: View {
                 CanvasToolbarView(state: state, id: instance.id)
                 Divider()
                 if let reload, reload.phase == .failed { StaleBuildBanner(status: reload) }
+                if let bar = state.previewBar { bar(); Divider() }
                 CanvasView(state: state, instance: instance)
                     // The next main-queue turn after the canvas appears is its first committed frame.
                     .onAppear { DispatchQueue.main.async { state.firstFrameDrawn() } }
