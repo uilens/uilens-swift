@@ -87,6 +87,8 @@ struct SampleChart: View {
             }
             .foregroundStyle(ManagerColors.textSecondary)
             .frame(height: 96)
+            // Half of the last iteration label hangs over the plot.
+            .padding(.trailing, 10)
             .accessibilityLabel("\(summary.series.title), \(samples.count) samples")
             .accessibilityIdentifier("uilens.profiling.chart.\(summary.id)")
             HStack(spacing: 10) {
