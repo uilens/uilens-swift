@@ -65,7 +65,6 @@ struct HostEndToEndTests {
         #expect(try await channel.request(.window(WindowPlacement(x: 40, y: 60, width: 420, height: 260, raise: true)), timeout: .seconds(10)) == .ok)
         try await Task.sleep(for: .milliseconds(300))
         let pid = channel.hello.process.pid
-        print("windows: \(windows(of: pid))")
         #expect(windows(of: pid).count == 1)
         #expect(await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier } == front)
 
@@ -137,10 +136,10 @@ struct HostEndToEndTests {
     private func press(_ title: String, in pid: pid_t) throws {
         func search(_ element: AXUIElement, depth: Int) -> AXUIElement? {
             func value(_ key: String) -> CFTypeRef? { var out: CFTypeRef?; AXUIElementCopyAttributeValue(element, key as CFString, &out); return out }
-            print("AX", value(kAXRoleAttribute) as Any, value(kAXTitleAttribute) as Any, value(kAXDescriptionAttribute) as Any)
             if value(kAXRoleAttribute) as? String == kAXButtonRole, value(kAXTitleAttribute) as? String == title || value(kAXDescriptionAttribute) as? String == title { return element }
             guard depth > 0 else { return nil }
-            for child in value(kAXChildrenAttribute) as? [AXUIElement] ?? [] { if let found = search(child, depth: depth - 1) { return found } }
+            // An application lists itself among its children, so its windows are asked for by name.
+            for child in value(value(kAXRoleAttribute) as? String == kAXApplicationRole ? kAXWindowsAttribute : kAXChildrenAttribute) as? [AXUIElement] ?? [] { if let found = search(child, depth: depth - 1) { return found } }
             return nil
         }
         let button = try #require(search(AXUIElementCreateApplication(pid), depth: 12), "no button \"\(title)\" in the host's windows")

@@ -25,9 +25,10 @@ public struct PreviewHostScene: Scene {
 
     public var body: some Scene {
         #if os(macOS)
-        // The one scene that opens no window at launch: the host shows its window only when the
-        // desktop asks for it, and makes the one for a start by hand itself.
-        Settings { OpenInDesktopView(title: title) }
+        // An app needs a scene, and every scene with a window opens it at launch (`Settings` too when
+        // it is the only one). The host shows its window only when the desktop asks for it, and makes
+        // the one for a start by hand itself, so this is a menu bar item that is never inserted.
+        MenuBarExtra(title, isInserted: .constant(false)) { EmptyView() }
         #else
         WindowGroup {
             if let host { PreviewScreen(host: host) } else { OpenInDesktopView(title: title) }

@@ -185,6 +185,38 @@ private func failure<T>(_ body: () async throws -> T) async -> WireFailure? {
         await pair.channel.close()
     }
 
+    @Test func cancellingExchangesKeepsTheirLastAnswer() async throws {
+        let pair = try await Pair()
+        let profile = ProfileRequest(selection: Selection(story: story, args: [:]), scenario: .observe(durationMillis: 500))
+        var requests = pair.host.requests.makeAsyncIterator()
+        let consumer = Task {
+            var events: [ProfileEvent] = []
+            for try await event in ChannelProfilingClient(pair.channel).profile(profile) { events.append(event) }
+            return events
+        }
+        let request = try #require(await requests.next())
+        // A plain request is not an exchange and goes on.
+        let plain = Task { try await pair.channel.request(.capture(story)) }
+        let capture = try #require(await requests.next())
+        pair.host.reply(to: request.id, .profileEvent(.progress(completed: 1, total: 9)))
+        await ChannelProfilingClient(pair.channel).cancel()
+        #expect(await requests.next()?.message == .cancel(request.id))
+        let partial = ProfileReport(outcome: .cancelled, startedAt: Date(timeIntervalSince1970: 0), durationMillis: 3, request: profile,
+                                    context: ProfileContext(process: .current(title: "Kit")), series: [], spans: [])
+        pair.host.reply(to: request.id, .profileEvent(.finished(partial)))
+        #expect(try await consumer.value == [.progress(completed: 1, total: 9), .finished(partial)])
+        pair.host.reply(to: capture.id, .ok)
+        #expect(try await plain.value == .ok)
+        // Nothing is open any more, so nothing is sent.
+        await pair.channel.cancelExchanges()
+        let last = Task { try await pair.channel.request(.ping) }
+        let ping = try #require(await requests.next())
+        #expect(ping.message == .ping)
+        pair.host.reply(to: ping.id, .ok)
+        _ = try await last.value
+        await pair.channel.close()
+    }
+
     @Test func everyWaiterGetsTheSameReasonWhenTheHostGoes() async throws {
         struct Dead: ChannelPeer {
             func postMortem() async -> String? { "it crashed with signal 11" }

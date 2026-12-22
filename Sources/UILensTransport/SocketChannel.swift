@@ -164,6 +164,11 @@ public final class SocketChannel: HostChannel, @unchecked Sendable {
         }
     }
 
+    /// The entries stay, so each stream still gets the answer that ends it.
+    public func cancelExchanges() async {
+        for id in lock.withLock({ waiting.filter { !$0.value.single }.keys }) { try? connection.send(.cancel(id)) }
+    }
+
     // MARK: Closing
 
     public func close() async {
