@@ -25,18 +25,18 @@ import UILensProtocol
     static let entry = try! StoryEntry(title: .parse("Design System/Card"), name: "Default", args: [ArgSpec(name: "count", type: .integer)])
     static let catalog = Message.catalog(CatalogPayload(index: try! StoryIndex(stories: [entry]).encode(), appleIndex: Data(), issues: []))
 
-    struct Outcome { var code: Int32; var text: String; var channel: FakeChannel }
+    struct Outcome { var code: Int32; var text: String; var warnings: String; var channel: FakeChannel }
 
     func run(_ client: ScriptedClient, _ folder: borrowing TemporaryFolder, extra: [String] = [], story: String = "design-system/card--default",
              events: [Message] = [catalog], capabilities: [Capability] = [.profiling], ends: Bool = false, stopAfter: Duration? = nil) async throws -> Outcome {
-        let channel = FakeChannel(client, events: events, capabilities: capabilities, ends: ends), lines = Lines()
+        let channel = FakeChannel(client, events: events, capabilities: capabilities, ends: ends), lines = Lines(), warnings = Lines()
         let arguments = try ProfileArguments(["--story", story, "--output", folder.path("out.json")] + extra)
-        let job = try ProfileJob(arguments, catalogTimeout: .milliseconds(200), grace: .milliseconds(200)) { lines.add($0) }
+        let job = try ProfileJob(arguments, catalogTimeout: .milliseconds(200), grace: .milliseconds(200), warn: { warnings.add($0) }) { lines.add($0) }
         let task = Task { await job.run { channel } }
         if let stopAfter { try await Task.sleep(for: stopAfter); task.cancel() }
         let code = await task.value
         #expect(channel.closed, "the host is stopped whatever happened")
-        return Outcome(code: code, text: lines.text, channel: channel)
+        return Outcome(code: code, text: lines.text, warnings: warnings.text, channel: channel)
     }
 
     @Test func writesTheReportAndTheSamples() async throws {
@@ -58,6 +58,12 @@ import UILensProtocol
         #expect(try await run(client, folder).code == 0)
         let gated = try await run(client, folder, extra: ["--budget", folder.path("b.json")])
         #expect(gated.code == 1 && gated.text.contains("✗ Mount to first commit p95"))
+    }
+    @Test func aFileWithoutABudgetForTheStoryWarnsApartFromTheResults() async throws {
+        let folder = try TemporaryFolder()
+        try Data(#"{"schemaVersion": 1, "budgets": [{"title": "Other", "metric": "mount", "statistic": "p95", "limit": 1}]}"#.utf8).write(to: folder.url.appendingPathComponent("b.json"))
+        let result = try await run(ScriptedClient([.report(Fixture.full())]), folder, extra: ["--budget", folder.path("b.json")])
+        #expect(result.code == 0 && result.warnings.contains("is for design-system/card--default") && !result.text.contains("No budget"))
     }
     @Test func comparisonIsPrintedAndNeverFails() async throws {
         let folder = try TemporaryFolder()
@@ -100,12 +106,12 @@ import UILensProtocol
         let folder = try TemporaryFolder()
         for extra in [["--budget", folder.path("none")], ["--compare", folder.path("none")], ["--csv", folder.path("no/dir.csv")]] {
             let arguments = try ProfileArguments(["--story", "a", "--output", folder.path("o.json")] + extra)
-            #expect(throws: ProfileFileError.self) { try ProfileJob(arguments) { _ in } }
+            #expect(throws: ProfileFileError.self) { try ProfileJob(arguments, warn: { _ in }) { _ in } }
         }
     }
     @Test func aFailedBuildAndACancelledOne() async throws {
         let folder = try TemporaryFolder(), lines = Lines()
-        let job = try ProfileJob(try ProfileArguments(["--story", "a", "--output", folder.path("o.json")])) { lines.add($0) }
+        let job = try ProfileJob(try ProfileArguments(["--story", "a", "--output", folder.path("o.json")]), warn: { _ in }) { lines.add($0) }
         #expect(await job.run { throw ProfileFileError("no build") } == 1)
         #expect(lines.text == "no build")
         let task = Task { await job.run { try await Task.sleep(for: .seconds(30)); throw ProfileFileError("late") } }

@@ -12,7 +12,7 @@ The Profiling tab measures the selected story, with its current args and environ
 - A metric that could not be measured says "Unknown" and why. It is never shown as 0.
 - **Stalls**: the 50 longest; the export has all of them.
 - **Export**: the JSON report as it is, or CSV.
-- **Open Instruments** only starts Instruments. There is no public API to attach it to a process or to add an instrument, so the panel says what to do there.
+- **Open Instruments** only starts Instruments. There is no public API to attach it to a process, so do that there: choose the Time Profiler template, attach to the preview host, record, then press Start in the panel. The intervals of the run show in the Points of Interest track of that template (subsystem `UILens`); there is no instrument to add.
 
 When a run fails or the host stops, the report before it stays on screen, marked "Earlier run".
 
@@ -62,7 +62,7 @@ It reads `uilens.json`, builds and starts the preview host, profiles one story a
 | 64 | Wrong usage, such as an unknown story, arg or scenario, or a file that cannot be read |
 | 130 | Cancelled |
 
-Only `--budget` can fail a completed run. When the file has no budget for the story, the command says so and exits with 0. Ctrl-C asks the host to stop, waits up to 5 seconds for what it measured and writes that report, marked cancelled. A second Ctrl-C quits at once.
+Only `--budget` can fail a completed run. When the file has no budget for the story, the command says so on standard error and exits with 0. Ctrl-C asks the host to stop, waits up to 5 seconds for what it measured and writes that report, marked cancelled. A second Ctrl-C quits at once.
 
 ## Files
 

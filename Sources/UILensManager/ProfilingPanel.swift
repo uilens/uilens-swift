@@ -510,7 +510,7 @@ struct InstrumentsHint: View {
                     .accessibilityIdentifier("uilens.profiling.instruments")
             }
             Text(application == nil ? "Instruments is not installed; it comes with Xcode."
-                 : "Attach to \(target), add the os_signpost instrument and look for subsystem \(Instruments.subsystem), category \(Instruments.category). Then press Start here.")
+                 : "Choose the Time Profiler template, attach to \(target), record, then press Start here. The run shows in the \(Instruments.track) track, subsystem \(Instruments.subsystem).")
                 .font(ManagerType.caption).foregroundStyle(ManagerColors.textSecondary).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
         }
     }
