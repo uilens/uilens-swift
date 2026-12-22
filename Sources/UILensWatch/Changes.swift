@@ -92,6 +92,9 @@ public struct RebuildQueue: Sendable {
         return nil
     }
 
+    /// Forgets what waits behind the running build; the next build includes those changes anyway.
+    public mutating func dropWaiting() { waiting = nil }
+
     /// Marks the running build done and returns the next batch to build, if any.
     public mutating func finish() -> ChangeBatch? {
         running = waiting
