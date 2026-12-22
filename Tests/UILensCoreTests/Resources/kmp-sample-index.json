@@ -1,0 +1,475 @@
+{
+    "stories": [
+        {
+            "title": [
+                "Design System",
+                "Button"
+            ],
+            "name": "Default",
+            "tags": [
+                "component"
+            ],
+            "state": "default",
+            "args": [
+                {
+                    "name": "text",
+                    "type": {
+                        "type": "text"
+                    },
+                    "control": {
+                        "type": "text"
+                    }
+                },
+                {
+                    "name": "variant",
+                    "type": {
+                        "type": "enum",
+                        "options": [
+                            "Primary",
+                            "Secondary",
+                            "Danger"
+                        ]
+                    },
+                    "control": {
+                        "type": "enum"
+                    }
+                },
+                {
+                    "name": "enabled",
+                    "type": {
+                        "type": "boolean"
+                    },
+                    "control": {
+                        "type": "boolean"
+                    }
+                }
+            ],
+            "id": "design-system/button--default",
+            "viewport": null
+        },
+        {
+            "title": [
+                "Design System",
+                "Button"
+            ],
+            "name": "Loading",
+            "tags": [
+                "component"
+            ],
+            "state": "loading",
+            "args": [
+                {
+                    "name": "text",
+                    "type": {
+                        "type": "text"
+                    },
+                    "control": {
+                        "type": "text"
+                    }
+                }
+            ],
+            "id": "design-system/button--loading",
+            "viewport": null
+        },
+        {
+            "title": [
+                "Design System",
+                "Button"
+            ],
+            "name": "Disabled",
+            "tags": [
+                "component"
+            ],
+            "state": "disabled",
+            "args": [
+                {
+                    "name": "variant",
+                    "type": {
+                        "type": "enum",
+                        "options": [
+                            "Primary",
+                            "Secondary",
+                            "Danger"
+                        ]
+                    },
+                    "control": {
+                        "type": "enum"
+                    }
+                }
+            ],
+            "id": "design-system/button--disabled",
+            "viewport": null
+        },
+        {
+            "title": [
+                "Design System",
+                "Card"
+            ],
+            "name": "Default",
+            "tags": [
+                "component",
+                "layout"
+            ],
+            "state": "default",
+            "args": [
+                {
+                    "name": "title",
+                    "type": {
+                        "type": "text"
+                    },
+                    "control": {
+                        "type": "text"
+                    }
+                },
+                {
+                    "name": "accent",
+                    "type": {
+                        "type": "color"
+                    },
+                    "control": {
+                        "type": "color"
+                    }
+                },
+                {
+                    "name": "elevation",
+                    "type": {
+                        "type": "decimal"
+                    },
+                    "control": {
+                        "type": "range",
+                        "min": 0.0,
+                        "max": 16.0,
+                        "step": 1.0
+                    }
+                }
+            ],
+            "id": "design-system/card--default",
+            "viewport": null
+        },
+        {
+            "title": [
+                "Design System",
+                "Card"
+            ],
+            "name": "Layout",
+            "tags": [
+                "component",
+                "layout",
+                "alignment"
+            ],
+            "state": "default",
+            "args": [
+                {
+                    "name": "titleAlignment",
+                    "type": {
+                        "type": "alignment",
+                        "axis": "horizontal"
+                    },
+                    "control": {
+                        "type": "alignment"
+                    }
+                },
+                {
+                    "name": "contentAlignment",
+                    "type": {
+                        "type": "alignment",
+                        "axis": "both"
+                    },
+                    "control": {
+                        "type": "alignment"
+                    }
+                },
+                {
+                    "name": "rowAlignment",
+                    "type": {
+                        "type": "alignment",
+                        "axis": "vertical"
+                    },
+                    "control": {
+                        "type": "alignment"
+                    }
+                },
+                {
+                    "name": "shape",
+                    "type": {
+                        "type": "other",
+                        "typeName": "CutCornerShape"
+                    },
+                    "control": {
+                        "type": "readonly"
+                    }
+                }
+            ],
+            "id": "design-system/card--layout",
+            "viewport": null
+        },
+        {
+            "title": [
+                "Design System",
+                "Screens",
+                "Contacts"
+            ],
+            "name": "Default",
+            "tags": [
+                "screen"
+            ],
+            "state": "default",
+            "args": [
+                {
+                    "name": "count",
+                    "type": {
+                        "type": "integer"
+                    },
+                    "control": {
+                        "type": "range",
+                        "min": 1.0,
+                        "max": 200.0,
+                        "step": 1.0
+                    }
+                }
+            ],
+            "id": "design-system/screens/contacts--default",
+            "viewport": {
+                "width": 390,
+                "height": 844,
+                "density": 3.0
+            }
+        },
+        {
+            "title": [
+                "Design System",
+                "Screens",
+                "Contacts"
+            ],
+            "name": "Loading",
+            "tags": [
+                "screen"
+            ],
+            "state": "loading",
+            "args": [],
+            "id": "design-system/screens/contacts--loading",
+            "viewport": {
+                "width": 390,
+                "height": 844,
+                "density": 3.0
+            }
+        },
+        {
+            "title": [
+                "Design System",
+                "Screens",
+                "Contacts"
+            ],
+            "name": "Empty",
+            "tags": [
+                "screen"
+            ],
+            "state": "empty",
+            "args": [],
+            "id": "design-system/screens/contacts--empty",
+            "viewport": {
+                "width": 390,
+                "height": 844,
+                "density": 3.0
+            }
+        },
+        {
+            "title": [
+                "Design System",
+                "Screens",
+                "Contacts"
+            ],
+            "name": "Error",
+            "tags": [
+                "screen"
+            ],
+            "state": "error",
+            "args": [
+                {
+                    "name": "message",
+                    "type": {
+                        "type": "text"
+                    },
+                    "control": {
+                        "type": "text"
+                    }
+                }
+            ],
+            "id": "design-system/screens/contacts--error",
+            "viewport": {
+                "width": 390,
+                "height": 844,
+                "density": 3.0
+            }
+        },
+        {
+            "title": [
+                "Design System",
+                "Screens",
+                "Contacts"
+            ],
+            "name": "Offline",
+            "tags": [
+                "screen"
+            ],
+            "state": "offline",
+            "args": [
+                {
+                    "name": "saved",
+                    "type": {
+                        "type": "integer"
+                    },
+                    "control": {
+                        "type": "readonly"
+                    }
+                }
+            ],
+            "id": "design-system/screens/contacts--offline",
+            "viewport": {
+                "width": 390,
+                "height": 844,
+                "density": 3.0
+            }
+        },
+        {
+            "title": [
+                "Design System",
+                "Screens",
+                "Contacts"
+            ],
+            "name": "Window",
+            "tags": [
+                "screen"
+            ],
+            "state": "default",
+            "args": [
+                {
+                    "name": "count",
+                    "type": {
+                        "type": "integer"
+                    },
+                    "control": {
+                        "type": "range",
+                        "min": 1.0,
+                        "max": 200.0,
+                        "step": 1.0
+                    }
+                }
+            ],
+            "id": "design-system/screens/contacts--window",
+            "viewport": null
+        },
+        {
+            "title": [
+                "Design System",
+                "Text Field"
+            ],
+            "name": "Default",
+            "tags": [
+                "component",
+                "input"
+            ],
+            "state": "default",
+            "args": [
+                {
+                    "name": "label",
+                    "type": {
+                        "type": "text"
+                    },
+                    "control": {
+                        "type": "text"
+                    }
+                },
+                {
+                    "name": "placeholder",
+                    "type": {
+                        "type": "text"
+                    },
+                    "control": {
+                        "type": "text"
+                    }
+                },
+                {
+                    "name": "enabled",
+                    "type": {
+                        "type": "boolean"
+                    },
+                    "control": {
+                        "type": "boolean"
+                    }
+                },
+                {
+                    "name": "maxLength",
+                    "type": {
+                        "type": "integer"
+                    },
+                    "control": {
+                        "type": "number"
+                    }
+                }
+            ],
+            "id": "design-system/text-field--default",
+            "viewport": null
+        },
+        {
+            "title": [
+                "Design System",
+                "Text Field"
+            ],
+            "name": "Error",
+            "tags": [
+                "component",
+                "input"
+            ],
+            "state": "error",
+            "args": [
+                {
+                    "name": "value",
+                    "type": {
+                        "type": "text"
+                    },
+                    "control": {
+                        "type": "text"
+                    }
+                },
+                {
+                    "name": "error",
+                    "type": {
+                        "type": "text"
+                    },
+                    "control": {
+                        "type": "text"
+                    }
+                }
+            ],
+            "id": "design-system/text-field--error",
+            "viewport": null
+        },
+        {
+            "title": [
+                "Design System",
+                "Text Field"
+            ],
+            "name": "Empty",
+            "tags": [
+                "component",
+                "input"
+            ],
+            "state": "empty",
+            "args": [
+                {
+                    "name": "placeholder",
+                    "type": {
+                        "type": "text"
+                    },
+                    "control": {
+                        "type": "text"
+                    }
+                }
+            ],
+            "id": "design-system/text-field--empty",
+            "viewport": null
+        }
+    ],
+    "schemaVersion": 1
+}

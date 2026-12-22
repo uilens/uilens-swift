@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.XIB" version="3.0" toolsVersion="23504" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES">
+    <dependencies>
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23506"/>
+        <capability name="System colors in document resources" minToolsVersion="11.0"/>
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
+    </dependencies>
+    <objects>
+        <placeholder placeholderIdentifier="IBFilesOwner" id="-1" userLabel="File's Owner"/>
+        <placeholder placeholderIdentifier="IBFirstResponder" id="-2" customClass="UIResponder"/>
+        <view contentMode="scaleToFill" id="banner" customClass="BannerView" customModule="DesignSystemUIKit" customModuleProvider="target">
+            <rect key="frame" x="0.0" y="0.0" width="343" height="84"/>
+            <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
+            <subviews>
+                <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="bar">
+                    <rect key="frame" x="0.0" y="0.0" width="4" height="84"/>
+                    <color key="backgroundColor" systemColor="systemBlueColor"/>
+                </view>
+                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Banner" lineBreakMode="tailTruncation" numberOfLines="0" baselineAdjustment="alignBaselines" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="title">
+                    <rect key="frame" x="16" y="14" width="311" height="20"/>
+                    <fontDescription key="fontDescription" style="UICTFontTextStyleHeadline"/>
+                    <color key="textColor" systemColor="labelColor"/>
+                    <nil key="highlightedColor"/>
+                </label>
+                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Message" lineBreakMode="wordWrap" numberOfLines="0" baselineAdjustment="alignBaselines" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="message">
+                    <rect key="frame" x="16" y="40" width="311" height="30"/>
+                    <fontDescription key="fontDescription" style="UICTFontTextStyleSubhead"/>
+                    <color key="textColor" systemColor="secondaryLabelColor"/>
+                    <nil key="highlightedColor"/>
+                </label>
+            </subviews>
+            <color key="backgroundColor" systemColor="secondarySystemBackgroundColor"/>
+            <constraints>
+                <constraint firstItem="bar" firstAttribute="leading" secondItem="banner" secondAttribute="leading" id="b1"/>
+                <constraint firstItem="bar" firstAttribute="top" secondItem="banner" secondAttribute="top" id="b2"/>
+                <constraint firstAttribute="bottom" secondItem="bar" secondAttribute="bottom" id="b3"/>
+                <constraint firstItem="bar" firstAttribute="width" constant="4" id="b4"/>
+                <constraint firstItem="title" firstAttribute="leading" secondItem="bar" secondAttribute="trailing" constant="12" id="t1"/>
+                <constraint firstAttribute="trailing" secondItem="title" secondAttribute="trailing" constant="16" id="t2"/>
+                <constraint firstItem="title" firstAttribute="top" secondItem="banner" secondAttribute="top" constant="14" id="t3"/>
+                <constraint firstItem="message" firstAttribute="leading" secondItem="title" secondAttribute="leading" id="m1"/>
+                <constraint firstItem="message" firstAttribute="trailing" secondItem="title" secondAttribute="trailing" id="m2"/>
+                <constraint firstItem="message" firstAttribute="top" secondItem="title" secondAttribute="bottom" constant="4" id="m3"/>
+                <constraint firstAttribute="bottom" secondItem="message" secondAttribute="bottom" constant="14" id="m4"/>
+            </constraints>
+            <userDefinedRuntimeAttributes>
+                <userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius">
+                    <real key="value" value="12"/>
+                </userDefinedRuntimeAttribute>
+                <userDefinedRuntimeAttribute type="boolean" keyPath="clipsToBounds" value="YES"/>
+                <userDefinedRuntimeAttribute type="string" keyPath="title" value="Offline"/>
+                <userDefinedRuntimeAttribute type="string" keyPath="message" value="Changes will sync when you reconnect."/>
+            </userDefinedRuntimeAttributes>
+            <connections>
+                <outlet property="accentBar" destination="bar" id="o3"/>
+                <outlet property="messageLabel" destination="message" id="o2"/>
+                <outlet property="titleLabel" destination="title" id="o1"/>
+            </connections>
+        </view>
+    </objects>
+    <resources>
+        <systemColor name="labelColor">
+            <color white="0.0" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+        </systemColor>
+        <systemColor name="secondaryLabelColor">
+            <color red="0.23529411759999999" green="0.23529411759999999" blue="0.26274509800000001" alpha="0.59999999999999998" colorSpace="custom" customColorSpace="sRGB"/>
+        </systemColor>
+        <systemColor name="secondarySystemBackgroundColor">
+            <color red="0.94901960780000005" green="0.94901960780000005" blue="0.96862745100000003" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+        </systemColor>
+        <systemColor name="systemBlueColor">
+            <color red="0.0" green="0.47843137250000001" blue="1" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+        </systemColor>
+    </resources>
+</document>
