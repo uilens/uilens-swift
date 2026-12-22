@@ -10,7 +10,7 @@ _checkout: {uses: "actions/checkout@v7"}
 _mise: {uses: "jdx/mise-action@v5"}
 
 _job: {
-	"runs-on":         _runner
+	"runs-on":         string | *_runner
 	"timeout-minutes": int | *30
 	steps: [...]
 }
@@ -29,6 +29,8 @@ workflow: {
 
 	jobs: {
 		generated: _job & {
+			// Needs no Mac, and hosted Macs are the ones that run short.
+			"runs-on":         "ubuntu-latest"
 			"timeout-minutes": 10
 			steps: [_checkout, _mise, {
 				name: "Workflow matches ci/workflow.cue"
