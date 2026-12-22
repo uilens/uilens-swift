@@ -124,7 +124,7 @@ struct FirstBuildView: View {
                     }
                     .font(ManagerType.code).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: 720, maxHeight: 280)
+                .frame(maxWidth: 720, maxHeight: 280).fixedSize(horizontal: false, vertical: true)
                 Text("It is built again when you save a file.").font(ManagerType.caption).foregroundStyle(ManagerColors.textSecondary)
                 Button("Build Again") { session.rebuild() }.accessibilityIdentifier("uilens.build.again")
             } else {

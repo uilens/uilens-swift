@@ -43,7 +43,7 @@ final class ChildHost: ChannelPeer, @unchecked Sendable {
             guard !bundleId.hasPrefix("-"), !device.hasPrefix("-") else { throw WireFailure(.internalError, "\"\(bundleId)\" on \"\(device)\" is not an app on a simulator") }
             let install = try ChildHost(simctl, arguments: ["simctl", "install", device, url.path], variables: [:])
             let story = await install.ended()
-            guard install.process.terminationStatus == 0 else { throw WireFailure(.internalError, "Cannot install the preview host on the simulator: \(story)") }
+            guard install.process.terminationStatus == 0 else { throw WireFailure(.internalError, "Cannot install the preview host on the simulator: \(story)\nIf the simulator is off, start it (xcrun simctl boot \(device)) and build again.") }
             // simctl hands variables with this prefix to the app, without it.
             let forwarded = Dictionary(uniqueKeysWithValues: variables.map { ("SIMCTL_CHILD_\($0.key)", $0.value) })
             return try ChildHost(simctl, arguments: ["simctl", "launch", "--console", "--terminate-running-process", device, bundleId],
