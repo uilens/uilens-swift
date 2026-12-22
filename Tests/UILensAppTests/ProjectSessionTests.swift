@@ -320,8 +320,12 @@ struct ProjectSessionTests {
         // The same folder again is the same project, and a wrong one changes nothing.
         model.open(first)
         #expect(model.projects.count == 2 && model.current === a && shop.launches == 3)
+        model.open(root.appendingPathComponent("Missing"))
+        #expect(model.problem != nil && !model.isConnecting && model.current === a && model.projects.count == 2)
+        // A folder UILens does not know yet is offered for connecting instead.
+        model.problem = nil
         model.open(root)
-        #expect(model.problem != nil && model.current === a && model.projects.count == 2)
+        #expect(model.isConnecting && model.folderToConnect == root && model.problem == nil && model.current === a && model.projects.count == 2)
         await model.stop()
         #expect(!shop.hosts.contains { !$0.isClosed })
 

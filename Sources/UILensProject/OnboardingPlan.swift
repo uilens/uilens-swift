@@ -125,6 +125,7 @@ public struct OnboardingPlan: Sendable {
             }
             if platform == .iOS { notes.append("This host runs in the iOS Simulator: pass --simulator <udid> to uilens build and uilens test.") }
         }
+        if let sdk { notes.append("The preview target builds against UILens \(sdk.info.version), copied to \(PreviewTemplate.sdkPath)/, which Git ignores.") }
         notes.append("Write stories in \(PreviewTemplate.directory)/ and list them in PreviewStories.swift. UILens finds no views by itself.")
 
         let config = ProjectConfig(name: template.title, host: host, watch: watch)

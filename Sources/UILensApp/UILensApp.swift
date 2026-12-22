@@ -83,7 +83,7 @@ final class DesktopDelegate: NSObject, NSApplicationDelegate {
     /// Waits for the first still image or a failure, saves the window and quits.
     private func takeSnapshot(to url: URL) async {
         for _ in 0..<1200 {
-            if model.current?.isSettled ?? (model.options.project == nil || model.problem != nil) { break }
+            if model.current?.isSettled ?? (model.options.project == nil || model.problem != nil || model.isConnecting) { break }
             try? await Task.sleep(for: .milliseconds(100))
         }
         try? await Task.sleep(for: .milliseconds(1500))
@@ -93,7 +93,15 @@ final class DesktopDelegate: NSObject, NSApplicationDelegate {
 
     /// `terminate` waits in a loop of its own. Called from the main queue it would block that queue,
     /// and with it every task that stops a host.
-    private static func quit() { RunLoop.main.perform { MainActor.assumeIsolated { NSApplication.shared.terminate(nil) } } }
+    private static func quit() {
+        RunLoop.main.perform {
+            MainActor.assumeIsolated {
+                // AppKit ignores `terminate` while a sheet or an alert is open.
+                for window in NSApplication.shared.windows { window.preventsApplicationTerminationWhenModal = false }
+                NSApplication.shared.terminate(nil)
+            }
+        }
+    }
 
     private func complain(_ text: String) { FileHandle.standardError.write(Data((text + "\n").utf8)) }
 }

@@ -26,8 +26,8 @@ struct DesktopView: View {
         }
         .navigationTitle(model.current?.project.config.name ?? "UILens")
         .toolbar { ToolbarItem(placement: .navigation) { ProjectMenu(model: model) } }
-        .sheet(isPresented: $model.isConnecting) {
-            NewProjectView { url in
+        .sheet(isPresented: $model.isConnecting, onDismiss: model.connectEnded) {
+            NewProjectView(folder: model.folderToConnect) { url in
                 model.isConnecting = false
                 model.open(url)
             }

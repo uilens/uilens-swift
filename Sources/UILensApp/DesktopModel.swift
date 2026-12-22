@@ -55,6 +55,8 @@ final class DesktopModel {
     private(set) var sessions: [String: ProjectSession] = [:]
     var problem: String?
     var isConnecting = false
+    /// The folder the connect sheet starts with; nil lets the person choose.
+    private(set) var folderToConnect: URL?
     var isChoosing = false
 
     @ObservationIgnored private let tools: ProjectSession.Tools
@@ -79,6 +81,7 @@ final class DesktopModel {
     func open(_ folder: URL) {
         // `uilens.json` itself is a natural thing to drop or double-click, too.
         let root = folder.lastPathComponent == ProjectConfig.fileName ? folder.deletingLastPathComponent() : folder
+        if folder == root, Self.isUnconnected(root) { return connect(root) }
         do throws(ProjectError) {
             let project = try Project.load(root: root)
             var entry = projects.first { $0.id == project.id } ?? Entry(path: project.root.path, name: project.config.name)
@@ -86,6 +89,16 @@ final class DesktopModel {
             if let index = projects.firstIndex(where: { $0.id == entry.id }) { projects[index] = entry } else { projects.append(entry) }
             show(entry)
         } catch { problem = error.message }
+    }
+
+    /// Shows what connecting the folder would write. Nothing is written before the person agrees.
+    func connect(_ folder: URL) { (folderToConnect, isConnecting) = (folder, true) }
+    func connectEnded() { folderToConnect = nil }
+
+    private static func isUnconnected(_ root: URL) -> Bool {
+        var isDirectory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: root.path, isDirectory: &isDirectory) && isDirectory.boolValue
+            && !FileManager.default.fileExists(atPath: root.appendingPathComponent(ProjectConfig.fileName).path)
     }
 
     func show(_ entry: Entry) {
