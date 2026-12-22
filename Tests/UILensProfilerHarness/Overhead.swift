@@ -1,5 +1,5 @@
 #if os(macOS)
-import Foundation
+import AppKit
 import QuartzCore
 import SwiftUI
 import UILensCore
@@ -13,6 +13,9 @@ import UILensRuntime
 /// means the profiler has no part in. Rounds alternate, so that drift of the machine hits both.
 @MainActor
 func overhead(iterations: Int, on surface: FixtureSurface) async throws {
+    guard surface.container.window?.occlusionState.contains(.visible) == true else {
+        fail("The window cannot be seen, so there are no display refreshes to pace the mounts by. Unlock the screen and try again")
+    }
     print("round,mode,story,iteration,mount_to_layout_ms,cpu_ms")
     let stories = ["fixtures/swift-ui--fast", "fixtures/swift-ui--expensive-layout", "fixtures/app-kit--fast"]
     for story in stories {
@@ -65,16 +68,38 @@ private final class Stopwatch: ProfileSurface {
     func unmount() { surface.container.clear() }
     var hostView: NativeView? { surface.container }
 
-    /// Mounts at the pace of a display refresh or two, as the profiler does while it waits for frames.
+    /// Mounts in the same phase of the display as the profiler: shown and removed right after a
+    /// refresh. Otherwise the wait for AppKit's display cycle would differ and hide everything else.
     func plain(_ selection: Selection, iterations: Int) async throws -> Double {
         let before = cpuMillis()
         for _ in 0..<iterations {
+            let seen = layouts.count
+            await NextRefresh.wait(on: surface.container)
             mount(try makeInstance(selection))
-            try await Task.sleep(for: .milliseconds(25))
+            repeat { await NextRefresh.wait(on: surface.container) } while layouts.count == seen
             unmount()
-            try await Task.sleep(for: .milliseconds(8))
         }
         return cpuMillis() - before
+    }
+}
+
+/// One display refresh, with a link that lives only until then, so that none runs during a mount.
+@MainActor
+private final class NextRefresh: NSObject {
+    private var continuation: CheckedContinuation<Void, Never>?
+
+    static func wait(on view: NSView) async {
+        let next = NextRefresh()
+        await withCheckedContinuation { continuation in
+            next.continuation = continuation
+            view.displayLink(target: next, selector: #selector(tick)).add(to: .main, forMode: .common)
+        }
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        link.invalidate()
+        continuation?.resume()
+        continuation = nil
     }
 }
 #endif
