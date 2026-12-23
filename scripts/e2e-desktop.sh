@@ -240,7 +240,8 @@ rm -rf "$app" "$state" "$work/home/Library/Caches/UILens" "$work/home/Library/Ap
 left="$(new_traces)"
 remove_traces
 [ -z "$(new_traces)" ] || fail "cannot remove $(new_traces)"
-strays="$(cd "$work" && find . -mindepth 1 -maxdepth 5 -iname '*uilens*' ! -name '*.log' || true)"
+# Some compilers keep expanded macros in the temporary directory, named after the module, whoever builds it.
+strays="$(cd "$work" && find . -mindepth 1 -maxdepth 5 -iname '*uilens*' ! -name '*.log' ! -path './tmp/swift-generated-sources/*' || true)"
 [ -z "$strays" ] || fail "files are left: $strays"
 pass "removed${left:+, also what macOS keeps: ${left//$HOME/~}}"
 
