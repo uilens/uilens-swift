@@ -82,6 +82,12 @@ import UILensProtocol
         #expect(missing(Fixture.series(Fixture.gpu, "GPU", .milliseconds, []))?.contains("first sample") == true)
     }
     @Test func memoryPeakAndDelta() throws {
+        let cold = MetricSeries(metric: Fixture.mount, title: "Mount", unit: .milliseconds, definition: "", availability: .measured,
+                                samples: [ProfileSample(iteration: 0, temperature: .cold, warmup: false, value: 90), ProfileSample(iteration: 1, temperature: .warm, warmup: false, value: 5)])
+        #expect(MetricSummary(cold).distribution?.max == 5, "a cold start without a warm-up decides nothing")
+        var only = cold
+        only.samples.removeLast()
+        #expect(MetricSummary(only).missing == "Only the cold start was measured; measure more iterations")
         let memory = try #require(MetricSummary(Fixture.series(Fixture.memory, "Memory", .bytes, [100, 500, 90, 80], warmup: 2)).memory)
         #expect(memory.peak == 500 && memory.delta == -20)
         #expect(MetricSummary(Fixture.series(Fixture.mount, "Mount", .milliseconds, [1])).memory == nil)
