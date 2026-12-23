@@ -1,5 +1,5 @@
 [tools]
 # Generates the Xcode projects of Samples/DesignSystem/iOS and Samples/XcodeApp from project.yml.
-"aqua:yonaskolb/XcodeGen" = "2.48.0"
+"aqua:yonaskolb/XcodeGen" = { version = "2.48.0", os = ["macos"] }
 # Generates .github/workflows/*.yml from ci/*.cue (scripts/gen-ci.sh).
 "aqua:cue-lang/cue" = "0.18.0"
