@@ -1,0 +1,152 @@
+#if os(macOS)
+import AppKit
+import SwiftUI
+import UILensCore
+import UILensProtocol
+import UILensRuntime
+
+/// The interactive preview window. It stays with the desktop's window without belonging to it:
+/// macOS has no public way to put a view of one process into a window of another.
+final class PreviewWindow: NSWindow {}
+
+@MainActor
+final class PreviewStage {
+    static let capabilities: [Capability] = [.previewWindow]
+
+    let storyView: NSView
+    private let hosting = StoryHostingView(rootView: StageContent(instance: nil))
+    private let window: PreviewWindow
+    private let canvas: CenteringView
+    /// The desktop is this process's parent, as nothing else sets the variables it was started with.
+    private let desktop = getppid()
+    private var observer: (any NSObjectProtocol)?
+
+    init(title: String) {
+        storyView = hosting
+        canvas = CenteringView(content: hosting)
+        let scroll = NSScrollView()
+        scroll.documentView = canvas
+        (scroll.hasVerticalScroller, scroll.hasHorizontalScroller, scroll.autohidesScrollers) = (true, true, true)
+        window = PreviewWindow(contentRect: CGRect(x: 0, y: 0, width: 480, height: 360),
+                               styleMask: [.titled, .closable, .resizable, .utilityWindow], backing: .buffered, defer: false)
+        window.title = "\(title) — Interactive Preview"
+        window.isReleasedWhenClosed = false
+        window.isRestorable = false
+        window.contentView = scroll
+        observer = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.followDesktop() }
+        }
+    }
+
+    var environment = StoryEnvironment() {
+        didSet {
+            window.appearance = switch environment.appearance {
+            case .system: nil
+            case .light: NSAppearance(named: .aqua)
+            case .dark: NSAppearance(named: .darkAqua)
+            }
+        }
+    }
+
+    func show(_ instance: StoryInstance?) {
+        hosting.rootView = StageContent(instance: instance)
+        canvas.needsLayout = true
+    }
+
+    var contentSize: CGSize { storyView.fittingSize }
+    var scale: Double { window.backingScaleFactor }
+
+    // MARK: Window
+
+    func place(_ placement: UILensProtocol.WindowPlacement) {
+        guard placement.visible else { window.orderOut(nil); return }
+        let main = NSScreen.screens.first?.frame ?? .zero
+        // Numbers from the wire: a window that is off every screen or without an area cannot be found again.
+        let size = CGSize(width: min(max(placement.width, 160), 8192), height: min(max(placement.height, 120), 8192))
+        var frame = window.frameRect(forContentRect: CGRect(origin: .zero, size: size))
+        frame.origin = CGPoint(x: placement.x, y: main.maxY - placement.y - frame.height)
+        if frame.origin.x.isFinite, frame.origin.y.isFinite, NSScreen.screens.contains(where: { $0.frame.intersects(frame) }) {
+            window.setFrame(frame, display: true)
+        } else {
+            window.center()
+        }
+        if placement.raise || !window.isVisible { window.orderFrontRegardless() }
+        followDesktop()
+    }
+
+    /// Above the desktop while the person works in it, so that using a control does not bury the
+    /// preview. In any other app it is an ordinary window, right above the desktop's.
+    private func followDesktop() {
+        guard window.isVisible, let front = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return }
+        guard front != desktop, front != getpid() else { window.level = .floating; return }
+        guard window.level != .normal else { return }
+        window.level = .normal
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[CFString: Any]] ?? []
+        let below = list.first { ($0[kCGWindowOwnerPID] as? pid_t) == desktop && ($0[kCGWindowLayer] as? Int) == 0 }
+        if let number = below?[kCGWindowNumber] as? Int { window.order(.above, relativeTo: number) } else { window.orderBack(nil) }
+    }
+
+    // MARK: Drawing
+
+    /// Lays out and commits, then waits for the next turn of the main queue.
+    func commit() async {
+        canvas.needsLayout = true
+        canvas.layoutSubtreeIfNeeded()
+        CATransaction.flush()
+        await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+    }
+
+    /// Native views appear on the run-loop turns after SwiftUI asked for them.
+    func settle() async {
+        for _ in 0..<3 {
+            await commit()
+            try? await Task.sleep(for: .milliseconds(16))
+        }
+    }
+
+    func capture() throws(WireFailure) -> Data {
+        let bounds = storyView.bounds
+        guard bounds.width >= 1, bounds.height >= 1 else { throw WireFailure(.storyFailed, "The story has no size, so there is nothing to capture") }
+        guard bounds.width * scale <= 16384, bounds.height * scale <= 16384, let bitmap = storyView.bitmapImageRepForCachingDisplay(in: bounds) else {
+            throw WireFailure(.storyFailed, "A story of \(Int(bounds.width))×\(Int(bounds.height)) points is too large to capture")
+        }
+        storyView.cacheDisplay(in: bounds, to: bitmap)
+        guard let png = bitmap.representation(using: .png, properties: [:]) else { throw WireFailure(.internalError, "The capture could not be written as PNG") }
+        return png
+    }
+}
+
+/// Tells the canvas when the story wants another size, such as after a longer title.
+private final class StoryHostingView: NSHostingView<StageContent> {
+    override func invalidateIntrinsicContentSize() {
+        super.invalidateIntrinsicContentSize()
+        superview?.needsLayout = true
+    }
+}
+
+/// Keeps the story in the middle of the window, or scrollable when it is larger.
+private final class CenteringView: NSView {
+    private let content: NSView
+    init(content: NSView) {
+        self.content = content
+        super.init(frame: .zero)
+        addSubview(content)
+    }
+    required init?(coder: NSCoder) { fatalError("Made in code only") }
+    override var isFlipped: Bool { true }
+
+    override func layout() {
+        super.layout()
+        let size = content.fittingSize, room = enclosingScrollView?.contentView.bounds.size ?? size
+        setFrameSize(CGSize(width: max(size.width, room.width), height: max(size.height, room.height)))
+        content.frame = CGRect(x: ((frame.width - size.width) / 2).rounded(), y: ((frame.height - size.height) / 2).rounded(), width: size.width, height: size.height)
+    }
+
+    override func viewDidMoveToSuperview() {
+        guard let clip = superview else { return }
+        clip.postsFrameChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(resized), name: NSView.frameDidChangeNotification, object: clip)
+    }
+    @objc private func resized() { needsLayout = true }
+}
+#endif

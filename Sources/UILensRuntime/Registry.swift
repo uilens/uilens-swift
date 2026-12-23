@@ -19,7 +19,15 @@ public struct RegisteredStory: Identifiable {
 public final class StoryRegistry {
     public let stories: [RegisteredStory]
     public let issues: [String]
+    /// Where these stories run: this process, or the preview host they came from.
+    public let platforms: [ApplePlatform]
     private let byId: [StoryId: Int]
+
+    /// Takes stories whose ids are known to be unique.
+    init(stories: [RegisteredStory], issues: [String], platforms: [ApplePlatform]) {
+        (self.stories, self.issues, self.platforms) = (stories, issues, platforms)
+        byId = Dictionary(uniqueKeysWithValues: stories.enumerated().map { ($1.id, $0) })
+    }
 
     public init(_ types: [any UILensStoriesType.Type]) {
         var stories: [RegisteredStory] = [], issues: [String] = [], byId: [StoryId: Int] = [:]
@@ -43,7 +51,7 @@ public final class StoryRegistry {
                 }
             }
         }
-        (self.stories, self.issues, self.byId) = (stories, issues, byId)
+        (self.stories, self.issues, self.byId, self.platforms) = (stories, issues, byId, ApplePlatform.current)
     }
 
     public func story(_ id: StoryId) -> RegisteredStory? { byId[id].map { stories[$0] } }
