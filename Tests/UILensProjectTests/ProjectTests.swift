@@ -3,9 +3,12 @@ import Foundation
 import Testing
 @testable import UILensProject
 
-@Suite("Project file") struct ProjectTests {
+@Suite("Project file") final class ProjectTests {
+    private let sandbox: Sandbox
+    init() throws { sandbox = try Sandbox() }
+
     private func directory(_ json: String?) throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("uilens-\(UUID().uuidString)")
+        let url = sandbox.url.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         try json.map { try Data($0.utf8).write(to: url.appendingPathComponent(ProjectConfig.fileName)) }
         return url
