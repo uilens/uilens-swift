@@ -23,9 +23,8 @@ extension HostBuilder {
         let toolchain = try await Toolchain.current()
         if case .xcode = project.config.host { try toolchain.requireXcode() }
         _ = try refreshSDK(onLine)
-        // Known without reading manifests, which takes seconds.
-        if !build.isResolved || resolves, let resolved = try await own.download(try await dependencies().remote, for: build, retry: "uilens test --resolve", onLine: onLine) {
-            guard resolved.succeeded else { throw ProjectError(DiagnosticParser.plain(resolved.output)) }
+        if let resolving = try await own.settlePackages(for: build, retry: "uilens test --resolve", onLine: onLine).resolving, !resolving.succeeded {
+            throw ProjectError(DiagnosticParser.plain(resolving.output))
         }
         let source: any TestSource, home: URL
         switch project.config.host {

@@ -99,41 +99,55 @@ public struct HostBuilder: ProjectHostBuilding {
                                     diagnostics: [], command: Self.shell(build.command), reused: true)
         }
         onLine?("Building: " + (previous.map { $0.inputs == before ? "the built host is missing or was changed" : before.changes(since: $0.inputs).joined(separator: ", ") + " changed" } ?? "no earlier build"))
+        let (packages, resolving) = try await settlePackages(for: build, retry: "uilens build --resolve", onLine: onLine)
+        if let resolving, !resolving.succeeded { return failed(resolving, command: build.resolve) }
+        // With the packages just read, and with the Package.resolved that resolving wrote.
+        before = try inputs(packages)
+
         // An unfinished build leaves no record that could vouch for its half-written products.
         try? FileManager.default.removeItem(at: file)
-
-        // Reading the manifests takes seconds, and they rarely change.
-        var packages = previous?.packages ?? []
-        if previous?.inputs.dependencies != before.dependencies || !build.isResolved {
-            let found = try await dependencies()
-            packages = found.local
-            if !build.isResolved || resolves, let resolved = try await download(found.remote, for: build, retry: "uilens build --resolve", onLine: onLine) {
-                guard resolved.succeeded else { return failed(resolved, command: build.resolve) }
-                // Resolving writes Package.resolved, which is one of the inputs.
-                before = try inputs(previous?.packages ?? [])
-            }
-        }
-
         let result = await Command.run(build.command, onLine: onLine)
         guard result.succeeded else { return failed(result, command: build.command) }
-        let built = try await build.locate(previous)
-        guard let record = BuildRecord(artifact: built, inputs: try inputs(packages), packages: packages) else {
+        // Another toolchain may write elsewhere and leave the old host where it was.
+        let built = try await build.locate(previous?.inputs.toolchain == toolchain.identity ? previous : nil)
+        guard let record = BuildRecord(artifact: built, inputs: before, packages: packages) else {
             throw ProjectError("\(Self.shell(build.command)) succeeded but left no \(built.path)")
         }
         // A file saved while the compiler ran may or may not be in the product: then the next build
         // must not be skipped.
-        if try inputs(previous?.packages ?? []) == before { try record.save(file) }
+        if try inputs(packages) == before { try record.save(file) }
         return HostBuildOutcome(artifact: build.artifact(built), result: result, diagnostics: [], command: Self.shell(build.command), reused: false)
     }
 
-    /// Downloads when that is allowed, and otherwise names what is missing. Nil when nothing is remote.
-    func download(_ remote: [String], for build: Prepared, retry: String, onLine: (@Sendable (String) -> Void)?) async throws(ProjectError) -> CommandResult? {
-        guard !remote.isEmpty else { return nil }
-        guard resolves else {
-            throw ProjectError("This project depends on packages that are not downloaded yet:\n" + remote.map { "  \($0)" }.joined(separator: "\n")
-                + "\nTo download them, run: \(retry)", needsDownload: true)
+    private var packageRecord: URL { buildDirectory.appendingPathComponent("packages.json") }
+
+    /// Finds the packages of the host and downloads the remote ones when that is allowed. Otherwise
+    /// names those that were not downloaded, or not in the versions that are pinned now.
+    /// - Returns: directories the host is built from, and the result of resolving when it ran.
+    func settlePackages(for build: Prepared, retry: String, onLine: (@Sendable (String) -> Void)?) async throws(ProjectError) -> (local: [URL], resolving: CommandResult?) {
+        let directories = [project.root, build.home], known = PackageRecord.load(packageRecord)
+        // Reading the manifests takes seconds, and they rarely change.
+        if !resolves, let known, known.manifests == BuildInputs.dependencies(directories + known.local), hasDownloaded(known.remote, for: build) { return (known.local, nil) }
+        let found = try await dependencies()
+        var resolving: CommandResult?
+        if !found.remote.isEmpty, resolves || !hasDownloaded(found.remote, for: build) {
+            guard resolves else {
+                throw ProjectError("This project depends on packages that are not downloaded yet, or not in the versions it asks for now:\n" + found.remote.map { "  \($0)" }.joined(separator: "\n")
+                    + "\nTo download them, run: \(retry)", needsDownload: true)
+            }
+            let result = await Command.run(build.resolve, onLine: onLine)
+            guard result.succeeded else { return (found.local, result) }
+            resolving = result
         }
-        return await Command.run(build.resolve, onLine: onLine)
+        try PackageRecord(local: found.local, remote: found.remote, manifests: BuildInputs.dependencies(directories + found.local),
+                          pins: PackageRecord.pins(found.remote, resolved: build.resolvedFile)).save(packageRecord)
+        return (found.local, resolving)
+    }
+
+    /// Whether these packages, in the versions pinned now, were downloaded with permission.
+    func hasDownloaded(_ remote: [String], for build: Prepared) -> Bool {
+        remote.isEmpty || FileManager.default.fileExists(atPath: build.downloads.path)
+            && PackageRecord.load(packageRecord)?.pins == PackageRecord.pins(remote, resolved: build.resolvedFile)
     }
 
     private func failed(_ result: CommandResult, command: [String]) -> HostBuildOutcome {
@@ -160,8 +174,12 @@ public struct HostBuilder: ProjectHostBuilding {
         var platform: ApplePlatform
         var command: [String]
         var resolve: [String]
-        /// Packages were downloaded here before.
-        var isResolved: Bool
+        /// The directory of the package or of the Xcode container.
+        var home: URL
+        /// The versions the host is built with.
+        var resolvedFile: URL
+        /// Exists once packages were downloaded.
+        var downloads: URL
         var artifact: @Sendable (URL) -> HostArtifact
         var locate: (BuildRecord?) async throws(ProjectError) -> URL
     }
@@ -177,7 +195,7 @@ public struct HostBuilder: ProjectHostBuilding {
             if configuration == .optimized { builder.options += ["--configuration", "release"] }
             let build = builder
             return Prepared(platform: .macOS, command: build.command, resolve: ["xcrun", "swift", "package", "--package-path", package.path, "--scratch-path", scratch.path, "resolve"],
-                            isResolved: FileManager.default.fileExists(atPath: scratch.appendingPathComponent("workspace-state.json").path),
+                            home: package, resolvedFile: package.appendingPathComponent("Package.resolved"), downloads: scratch.appendingPathComponent("workspace-state.json"),
                             artifact: { .executable($0) }, locate: { previous throws(ProjectError) in
                 // Asking SwiftPM for the directory costs about a second.
                 if let known = previous?.artifact, known.lastPathComponent == product { return known }
@@ -204,7 +222,8 @@ public struct HostBuilder: ProjectHostBuilding {
             let app = builder.app(named: productName), device = simulator ?? ""
             return Prepared(platform: platform, command: builder.command,
                             resolve: ["xcodebuild"] + xcodeContainerArguments(container) + ["-scheme", scheme, "-derivedDataPath", derived.path, "-resolvePackageDependencies"],
-                            isResolved: FileManager.default.fileExists(atPath: derived.appendingPathComponent("SourcePackages/workspace-state.json").path),
+                            home: container.deletingLastPathComponent(), resolvedFile: BuildInputs.resolvedFile(of: container),
+                            downloads: derived.appendingPathComponent("SourcePackages/workspace-state.json"),
                             artifact: { platform == .macOS ? .macApp($0) : .simulatorApp($0, bundleId: bundleId, device: device) },
                             locate: { _ throws(ProjectError) in app })
         }
@@ -244,27 +263,18 @@ public struct HostBuilder: ProjectHostBuilding {
         return current.info.sha256
     }
 
-    /// Packages the host uses by path, without the SDK, and what it downloads.
+    /// Directories the host is built from that nobody watches, without the SDK, and what it downloads.
     func dependencies() async throws(ProjectError) -> (local: [URL], remote: [String]) {
-        var roots: [URL] = [], remote: [String] = []
-        if case .swiftPM(let path, _) = project.config.host { roots = [try project.resolve(path)] }
-        else if case .xcode(let path, _, _, _, _) = project.config.host {
-            var pending = [try project.resolve(path)], seen: Set<String> = []
-            while let url = pending.popLast() {
-                guard seen.insert(url.path).inserted, FileManager.default.fileExists(atPath: url.path) else { continue }
-                if url.pathExtension == "xcworkspace" {
-                    let contents = try XcodeProject.contents(ofWorkspace: url)
-                    pending += contents.projects; roots += contents.packages
-                } else {
-                    let loaded = try XcodeProject.load(url)
-                    pending += loaded.projectReferences; roots += loaded.localPackages; remote += loaded.remotePackages
-                }
-            }
+        var projects: [URL] = [], found: (local: [URL], remote: [String])
+        switch project.config.host {
+        case .swiftPM(let path, _): found = try await SwiftPackage.closure(of: [try project.resolve(path)])
+        case .xcode(let path, _, _, _, _): (projects, found.local, found.remote) = try await XcodeProject.closure(of: try project.resolve(path))
         }
-        let closure = try await SwiftPackage.closure(of: roots)
         let sdk = Project.realPath(project.root.appendingPathComponent(PreviewTemplate.sdkPath).path)
-        let local = closure.local.filter { url in !(sdk.map { (Project.realPath(url.path) ?? "").hasPrefix($0) } ?? false) }
-        return (local, Array(Set(remote + closure.remote)).sorted())
+        let root = Project.realPath(project.root.path) ?? project.root.path
+        let packages = found.local.filter { url in !(sdk.map { (Project.realPath(url.path) ?? "").hasPrefix($0) } ?? false) }
+        let outside = Set(projects.map { $0.deletingLastPathComponent() }).filter { !((Project.realPath($0.path) ?? $0.path) + "/").hasPrefix(root + "/") }
+        return (packages + outside.sorted { $0.path < $1.path }, found.remote)
     }
 }
 

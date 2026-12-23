@@ -30,7 +30,7 @@ UILens finds no views by itself. It adds one sample story and one test; you writ
 | `--platform macOS\|iOS` | Default: macOS when every chosen target supports it, else iOS |
 | `--name <text>` | The name the desktop shows |
 | `--container <file>` | The `.xcodeproj` or `.xcworkspace`, when there are several or a package beside it |
-| `--resolve` | Allows downloading packages: `xcodebuild` needs them before it can describe a project that uses remote ones |
+| `--resolve` | Allows downloading packages: `xcodebuild` needs them before it can describe a project that uses remote ones, directly or through a local package |
 
 Running it again changes nothing except a missing `.gitignore` line and an outdated copy of the SDK. An existing file is never overwritten: `init` names it and stops.
 
@@ -67,7 +67,7 @@ Building runs your project's manifests, macros and build plugins, as Xcode does.
 
 ### What is reused
 
-The build system is not started at all when these are unchanged since the last success and the built host is still in its place: host target and platform, configuration, toolchain, UILens SDK, protocol version, manifests and resolved versions (by content), and the watched sources, the preview directory and packages used by path (by size and modification time). Otherwise the build is incremental, and the first line says what changed.
+The build system is not started at all when these are unchanged since the last success and the built host is still in its place: host target and platform, configuration, toolchain, UILens SDK, protocol version, manifests and resolved versions (by content), and the watched sources, the preview directory, packages used by path and Xcode projects outside the root that the host refers to (by size and modification time, symbolic links followed). Otherwise the build is incremental, and the first line says what changed.
 
 `uilens build --clean` starts from nothing. `uilens doctor` shows the toolchain, the SDK, the host, missing downloads and the last build, and changes nothing.
 
@@ -83,7 +83,7 @@ rm -rf ~/Library/Caches/UILens
 
 `uilens test` runs the tests in `UILensPreview/` when it is given neither `--package` nor `--project`.
 
-They are built next to the host's build output, not in your project, and separately from the host, so the first run compiles everything once more. Missing packages stop it as they stop a build; allow the download with `uilens test --resolve`. In the desktop, **Find Tests** asks in the same way.
+They are built next to the host's build output, not in your project, and separately from the host, so the first run compiles everything once more. Missing packages, and other versions than the ones downloaded before, stop it as they stop a build; allow the download with `uilens test --resolve`. In the desktop, **Find Tests** asks in the same way.
 
 ## Undo
 

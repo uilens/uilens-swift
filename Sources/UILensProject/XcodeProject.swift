@@ -77,6 +77,25 @@ public struct XcodeProject: Hashable, Sendable {
                 reader.found.filter { FileManager.default.fileExists(atPath: $0.appendingPathComponent(SwiftPackage.manifest).path) })
     }
 
+    /// Every project and every package used by path from `container`, wherever they are, and what
+    /// `xcodebuild` would download for them.
+    static func closure(of container: URL) async throws(ProjectError) -> (projects: [URL], local: [URL], remote: [String]) {
+        var pending = [container], seen: Set<String> = [], projects: [URL] = [], packages: [URL] = [], remote: Set<String> = []
+        while let url = pending.popLast() {
+            guard seen.insert(url.path).inserted, FileManager.default.fileExists(atPath: url.path) else { continue }
+            if url.pathExtension == "xcworkspace" {
+                let contents = try contents(ofWorkspace: url)
+                pending += contents.projects; packages += contents.packages
+            } else {
+                let loaded = try load(url)
+                projects.append(url)
+                pending += loaded.projectReferences; packages += loaded.localPackages; remote.formUnion(loaded.remotePackages)
+            }
+        }
+        let closure = try await SwiftPackage.closure(of: packages)
+        return (projects, closure.local, remote.union(closure.remote).sorted())
+    }
+
     /// The build settings of a target, as `xcodebuild` evaluates them.
     func settings(of target: Target, options: [String]) async throws(ProjectError) -> [String: String] {
         let result = await Command.run(["xcodebuild", "-project", url.path, "-target", target.name] + options + ["-showBuildSettings", "-json"])

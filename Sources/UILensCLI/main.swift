@@ -205,18 +205,16 @@ func test(_ arguments: ArraySlice<String>) {
         // Started here and not in the task: a wrong option is reported as one.
         let named = options.one("package") == nil && options.one("project") == nil ? nil : try makeTestSource(options)
         let events = options.one("events").map { absolute($0) }
-        Task {
+        runCommand {
             do {
                 let (source, run) = if let named { (named.0, runOptions(options, goldens: named.1.appendingPathComponent("Goldens"))) } else { try await projectTests(options) }
-                let code = await TestCommand(source: source, options: run, events: events, list: options.flag("list"),
+                return await TestCommand(source: source, options: run, events: events, list: options.flag("list"),
                                              only: options.all("only").map(TestId.init), story: options.one("story")).run()
-                exit(code)
             } catch {
                 FileHandle.standardError.write(Data("\(error)\n".utf8))
-                exit(64)
+                return 64
             }
         }
-        while true { RunLoop.main.run() }
     } catch {
         FileHandle.standardError.write(Data("\(error)\n".utf8))
         exit(64)

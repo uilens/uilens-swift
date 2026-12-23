@@ -26,7 +26,7 @@ func projectCommand(_ name: String, _ arguments: ArraySlice<String>) {
 }
 
 /// Runs to the exit status. Ctrl-C cancels the work, which stops the compiler with it.
-private func runCommand(_ work: @escaping @Sendable () async throws -> Int32) -> Never {
+func runCommand(_ work: @escaping @Sendable () async throws -> Int32) -> Never {
     let task = Task {
         let code: Int32
         do { code = try await work() } catch { complain("\(error)"); code = 1 }
@@ -76,10 +76,15 @@ private func initialize(_ root: URL, _ o: Options) async throws -> Int32 {
     }
     if !o.flag("yes") {
         guard isatty(STDIN_FILENO) == 1 else { complain("\nNothing was written. Run again with --yes to apply this."); return 1 }
+        try Task.checkCancellation()
         print("\nApply this? [y/N] ", terminator: "")
         fflush(stdout)
+        // Reading a line cannot be cancelled. Nothing is written yet, so Ctrl-C may just end this.
+        for number in [SIGINT, SIGTERM] { signal(number, SIG_DFL) }
         guard ["y", "yes"].contains((readLine() ?? "").trimmingCharacters(in: .whitespaces).lowercased()) else { print("Nothing was written."); return 1 }
+        for number in [SIGINT, SIGTERM] { signal(number, SIG_IGN) }
     }
+    try Task.checkCancellation()
     try plan.apply()
     print(o.flag("remove") ? "\nRemoved." : "\nDone. Next: uilens build, then uilens open")
     return 0
