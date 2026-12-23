@@ -18,8 +18,7 @@ func projectCommand(_ name: String, _ arguments: ArraySlice<String>) {
             switch name {
             case "init": try await initialize(root, options)
             case "build": try await build(root, options)
-            // The desktop does not open projects yet, so `openDesktop` would start one that ignores them.
-            case "open": notInThisBuild()
+            case "open": try await openDesktop(root)
             default: await doctor(root)
             }
         }
@@ -27,7 +26,7 @@ func projectCommand(_ name: String, _ arguments: ArraySlice<String>) {
 }
 
 /// Runs to the exit status. Ctrl-C cancels the work, which stops the compiler with it.
-private func runCommand(_ work: @escaping @Sendable () async throws -> Int32) -> Never {
+func runCommand(_ work: @escaping @Sendable () async throws -> Int32) -> Never {
     let task = Task {
         let code: Int32
         do { code = try await work() } catch { complain("\(error)"); code = 1 }
@@ -77,10 +76,15 @@ private func initialize(_ root: URL, _ o: Options) async throws -> Int32 {
     }
     if !o.flag("yes") {
         guard isatty(STDIN_FILENO) == 1 else { complain("\nNothing was written. Run again with --yes to apply this."); return 1 }
+        try Task.checkCancellation()
         print("\nApply this? [y/N] ", terminator: "")
         fflush(stdout)
+        // Reading a line cannot be cancelled. Nothing is written yet, so Ctrl-C may just end this.
+        for number in [SIGINT, SIGTERM] { signal(number, SIG_DFL) }
         guard ["y", "yes"].contains((readLine() ?? "").trimmingCharacters(in: .whitespaces).lowercased()) else { print("Nothing was written."); return 1 }
+        for number in [SIGINT, SIGTERM] { signal(number, SIG_IGN) }
     }
+    try Task.checkCancellation()
     try plan.apply()
     print(o.flag("remove") ? "\nRemoved." : "\nDone. Next: uilens build, then uilens open")
     return 0
@@ -108,11 +112,6 @@ private func build(_ root: URL, _ o: Options) async throws -> Int32 {
     let seconds = started.duration(to: .now).formatted(.units(allowed: [.seconds], fractionalPart: .show(length: 1)))
     print("\(outcome.reused ? "Up to date" : "Built"), \(seconds): \(path)")
     return 0
-}
-
-private func notInThisBuild() -> Int32 {
-    complain("UILens Desktop does not open projects in this build yet")
-    return 70
 }
 
 private func openDesktop(_ root: URL) async throws -> Int32 {

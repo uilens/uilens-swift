@@ -16,7 +16,8 @@ final class Recorder {
     private var whole: OSSignpostIntervalState?
     private(set) var spans: [ProfileSpan] = []
     private(set) var count = 0
-    private var iteration = 0, temperature = ProfileSample.Temperature.warm, warmup = false
+    private(set) var iteration = 0
+    private var temperature = ProfileSample.Temperature.warm, warmup = false
 
     init(_ scenario: ProfileScenario) {
         metrics = Metric.of(scenario)

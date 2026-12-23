@@ -32,6 +32,9 @@ final class ProfileRun {
 
     private var isMounted = false
     private var framesLost = false
+    /// Until a refresh does not come, as in a hidden window.
+    private var isAligned = true
+    private var knowsWindow = false
     private var iterationStart = 0.0
     private var longestTurn = 0.0, busy = 0.0, stalls = 0, peak = 0.0
     private var lastProgress = -Double.infinity
@@ -90,9 +93,8 @@ final class ProfileRun {
         let total = request.warmup + request.iterations
         for iteration in 0..<total {
             try checkpoint()
-            guard recorder.count < ProfileReport.maxSamples else {
-                throw Stop(outcome: .failed, problem: "Stopped after \(iteration) of \(total) iterations: a report holds \(ProfileReport.maxSamples) samples. Run fewer or shorter iterations")
-            }
+            guard recorder.count < ProfileReport.maxSamples else { throw full(after: iteration) }
+            await alignToDisplay()
             recorder.beginIteration(iteration, temperature: iteration == 0 && isCold ? .cold : .warm, warmup: iteration < request.warmup)
             (longestTurn, busy, stalls, peak) = (0, 0, 0, 0)
             system.layoutPasses = 0
@@ -110,6 +112,18 @@ final class ProfileRun {
         }
     }
 
+    private func full(after iteration: Int) -> Stop {
+        Stop(outcome: .failed, problem: "Stopped after \(iteration) of \(request.warmup + request.iterations) iterations: a report holds \(ProfileReport.maxSamples) samples. Run fewer or shorter iterations")
+    }
+
+    /// Every iteration starts in the same phase of the display. It takes one cause of chance out of
+    /// the wait for AppKit's display cycle; how long AppKit then waits is still its own decision.
+    private func alignToDisplay() async {
+        // Which window it is, and whether it can be seen, shows only with the first mount.
+        guard isAligned, knowsWindow else { return }
+        isAligned = await system.refresh(after: system.now, until: system.now + 0.1) != nil
+    }
+
     private func finish(_ before: ProcessUsage?) {
         samplePeak()
         recorder.add(.mainLongestTurn, longestTurn * 1000)
@@ -118,7 +132,7 @@ final class ProfileRun {
         if let passes = system.layoutPasses {
             recorder.add(.layoutPasses, Double(passes))
         } else {
-            recorder.missing(.layoutPasses, .unsupported("Seen only when the host mounts the story in a StoryContainerView, which exists on macOS"))
+            recorder.missing(.layoutPasses, .unsupported("Seen only when the host shows the story in a view that reports them, which only macOS allows"))
         }
         if let before, let after = system.usage() {
             recorder.add(.processCPU, (after.cpuSeconds - before.cpuSeconds) * 1000)
@@ -145,11 +159,13 @@ final class ProfileRun {
 
         recorder.begin(.mountTeardown, at: system.now)
         hide()
-        if let gone = await system.commit(of: nil, until: limit()) {
+        // Not up to a commit: the layout of a window without the story is not the story's cost, and
+        // the wait for it would hide the milliseconds that are.
+        if let gone = await system.turnEnd(until: limit()) {
             recorder.end(.mountTeardown, at: gone)
         } else {
             try checkpoint()
-            recorder.missing(.mountTeardown, Self.noCommit)
+            recorder.missing(.mountTeardown, .unavailable("The main thread did not get back to its run loop within \(Int(Self.eventWait)) s"))
         }
     }
 
@@ -199,15 +215,21 @@ final class ProfileRun {
             try checkpoint()
             Metric.frames.forEach { recorder.missing($0.id, Self.noRefresh) }
         } else {
-            addFrames(system.refreshes)
+            try addFrames(system.refreshes)
         }
         if case .observe = request.scenario {
             recorder.missing(.bodyEvaluations, .unavailable("Counted in mount, arg-change and interaction runs"))
         }
     }
 
-    private func addFrames(_ refreshes: [Refresh]) {
+    private func addFrames(_ refreshes: [Refresh]) throws {
         guard let first = refreshes.first, let last = refreshes.last, refreshes.count > 1 else { return }
+        // One long iteration can fill a report by itself.
+        let room = ProfileReport.maxSamples - recorder.count
+        guard refreshes.count <= room else {
+            for (previous, next) in zip(refreshes, refreshes.dropFirst()).prefix(max(room, 0)) { recorder.add(.frameInterval, (next.shown - previous.shown) * 1000) }
+            throw full(after: recorder.iteration)
+        }
         var dropped = 0.0, hitch = 0.0
         for (previous, next) in zip(refreshes, refreshes.dropFirst()) {
             recorder.add(.frameInterval, (next.shown - previous.shown) * 1000)
@@ -226,6 +248,7 @@ final class ProfileRun {
 
     private func present(commit: MetricId, frame: MetricId, ready: MetricId?) async throws {
         let committed = await system.commit(of: { [surface] in surface.hostView }, until: limit())
+        knowsWindow = true
         // The first thing the main queue does after the commit is to come back here.
         if let ready, committed != nil { recorder.end(ready, at: system.now) }
         system.onLayout = nil
@@ -259,6 +282,7 @@ final class ProfileRun {
         let committed = await system.commit(of: { [surface] in surface.hostView }, until: limit())
         try checkpoint()
         try checkLoaded()
+        knowsWindow = true
         // Two refreshes, so that a display link that has just started is in step.
         if let first = await system.refresh(after: committed ?? system.now, until: limit()) {
             _ = await system.refresh(after: first.nextUp, until: limit())

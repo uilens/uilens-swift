@@ -125,6 +125,7 @@ public struct OnboardingPlan: Sendable {
             }
             if platform == .iOS { notes.append("This host runs in the iOS Simulator: pass --simulator <udid> to uilens build and uilens test.") }
         }
+        if let sdk { notes.append("The preview target builds against UILens \(sdk.info.version), copied to \(PreviewTemplate.sdkPath)/, which Git ignores.") }
         notes.append("Write stories in \(PreviewTemplate.directory)/ and list them in PreviewStories.swift. UILens finds no views by itself.")
 
         let config = ProjectConfig(name: template.title, host: host, watch: watch)
@@ -228,7 +229,8 @@ public struct OnboardingPlan: Sendable {
         var plan = OnboardingPlan(root: root, config: nil, changes: [], notes: [], sdk: nil, isRemoval: true)
         for (path, hash) in record.created.sorted(by: { $0.key < $1.key }) {
             // The record is a file in the project, so it may not name anything else for deletion.
-            guard path.hasPrefix(PreviewTemplate.directory + "/") || path == ProjectConfig.fileName || path == ignore else { continue }
+            guard path.hasPrefix(PreviewTemplate.directory + "/") || path == ProjectConfig.fileName || path == ignore,
+                  !path.split(separator: "/").contains(where: { $0 == ".." }) else { continue }
             guard let text = try read(path, in: root) else { continue }
             if OnboardingRecord.hash(text) == hash { plan.changes.append(FileChange(path: path, before: text, after: nil)) } else { plan.notes.append("Kept \(path): it changed since it was generated") }
         }
@@ -306,7 +308,7 @@ public struct OnboardingPlan: Sendable {
     /// UILens's own state: the SDK copy, the record, the build output. Directories go only when empty.
     private func removeState() {
         let fm = FileManager.default
-        for path in [".uilens/sdk", OnboardingRecord.path] {
+        for path in [".uilens/sdk", ".uilens/artifacts", ".uilens/captures", OnboardingRecord.path] {
             guard let url = Project.contained(path, in: root), url.path == root.appendingPathComponent(path).path else { continue }
             try? fm.removeItem(at: url)
         }

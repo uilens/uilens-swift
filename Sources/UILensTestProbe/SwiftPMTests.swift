@@ -16,7 +16,7 @@ public struct SwiftPMTests: TestSource {
     public func discover() async throws -> [TestNode] {
         let stream = FileManager.default.temporaryDirectory.appendingPathComponent("uilens-list-\(UUID().uuidString).jsonl")
         defer { try? FileManager.default.removeItem(at: stream) }
-        let result = await Command.run(["swift", "test", "list"] + self.options + ["--event-stream-output-path", stream.path, "--event-stream-version", "0"],
+        let result = await Command.run(["xcrun", "swift", "test", "list"] + self.options + ["--event-stream-output-path", stream.path, "--event-stream-version", "0"],
                                        in: package)
         guard result.succeeded else { throw ProbeError("swift test list failed:\n\(DiagnosticParser.summary(of: result.output))") }
         var reader = EventStreamReader()
@@ -54,7 +54,7 @@ public struct SwiftPMTests: TestSource {
         FileManager.default.createFile(atPath: stream.path, contents: nil)
         defer { try? FileManager.default.removeItem(at: stream) }
         Self.clearArtifacts(of: ids, in: options.artifacts)
-        var arguments = ["swift", "test"] + self.options + ["--event-stream-output-path", stream.path, "--event-stream-version", "0"]
+        var arguments = ["xcrun", "swift", "test"] + self.options + ["--event-stream-output-path", stream.path, "--event-stream-version", "0"]
         if !ids.isEmpty { arguments += ["--filter", Self.filter(ids)] }
         var environment = [SnapshotSettings.artifactsKey: options.artifacts.path]
         if options.record { environment[SnapshotSettings.recordKey] = "1" }

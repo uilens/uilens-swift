@@ -5,13 +5,51 @@ A native story catalog for SwiftUI, AppKit and UIKit components and full screens
 It is a viewer, not an editor. There are two kinds of edit, and the catalog labels them differently:
 
 - **Mode A, live properties:** a control changes the running preview. Nothing is rebuilt and no source file is touched.
-- **Mode B, source edits:** UILens rebuilds and relaunches the preview host, then returns to the same story and state (T4).
+- **Mode B, source edits:** UILens rebuilds and relaunches the preview host, then returns to the same story and state.
 
-**Status:** T1, the macOS vertical slice, is done. See [plan/](plan/README.md) for the remaining milestones and [docs/parity.md](docs/parity.md) for parity with KMP.
+**Status:** the first alpha, 0.1.0-alpha.1, is a candidate and is not published. [docs/parity.md](docs/parity.md) lists what is done and how it was checked, [plan/](plan/README.md) what is left.
+
+There are two ways to use it:
+
+- **UILens Desktop**, a prebuilt application. It connects to your project, builds only a small preview host with the components you choose, and stays open while that host is rebuilt.
+- **A catalog of your own**, an application you compile from this package.
 
 ![AppKit button story](docs/evidence/t1-appkit-button.png)
 
-## Quick start (macOS)
+## UILens Desktop
+
+Build the application once (or, when there is a release, [install it](docs/install.md)):
+
+```bash
+scripts/package-app.sh
+```
+
+Open `.build/package/UILens.app`, choose **New Project…** and pick the folder of a Swift package or an Xcode project. UILens shows every file it would write before it writes any. The same from a terminal, in your project:
+
+```bash
+uilens init
+```
+
+```bash
+uilens open
+```
+
+```bash
+uilens test
+```
+
+```bash
+uilens profile --story example--default --warmup 3 --repeat 20 --output report.json
+```
+
+`uilens` is `UILens.app/Contents/Helpers/uilens`. No view is found by itself: `init` adds one sample story, and you write the others in `UILensPreview/`. To try it without a project of your own, copy `Samples/CleanPackage` or `Samples/XcodeApp`.
+
+- [Install, use and remove](docs/install.md)
+- [Connect a project](docs/onboarding.md): what is written, what is built and reused, how to undo it
+- [Profiling](docs/profiling.md): what each metric means and how far to trust it
+- [Architecture](docs/architecture.md): processes, protocol, `uilens.json`
+
+## Quick start with a catalog of your own (macOS)
 
 You need Xcode with Swift 6 or newer. See [toolchain.md](toolchain.md) for the versions checked.
 
@@ -81,7 +119,9 @@ xcodebuild -project Samples/DesignSystem/iOS/DesignSystemCatalogiOS.xcodeproj -s
 Launch arguments are the same as on macOS (`--select`, `--state-dir`), passed through
 `xcrun simctl launch <device> dev.uilens.sample.catalog --select <story-id>`.
 
-## Add UILens to your project
+## Add UILens to your project by hand
+
+`uilens init` does this for UILens Desktop. For a catalog of your own:
 
 1. Keep your components in their own module. That module must not depend on UILens.
 2. Create a development-only package or target for stories. It depends on `UILensRuntime`, on `UILensDesktop` for the macOS app, and on your component module.
@@ -145,9 +185,19 @@ scripts/check-release-isolation.sh
 scripts/e2e-reload.sh
 ```
 
+```bash
+scripts/e2e-host.sh
+```
+
+```bash
+scripts/package-app.sh && scripts/e2e-desktop.sh --require-all
+```
+
 - `uilens test` runs tests once through the probe and prints each result; the exit status is 1 when a test failed. `--only <id>` runs one test or group, `--story <id>` the tests that name a story, `--list` prints what was found.
 - `scripts/ios-test.sh` does the same for the iOS catalog on the first available iPhone simulator (or the UDID given).
 - `e2e-reload.sh` runs Mode B on a temporary copy of the repository. It checks four things: an edit shows up at the same story, a syntax error is reported with file:line while the catalog keeps running, the fix recovers, and the timings are recorded.
+- `e2e-host.sh` drives a real preview host over the socket. `e2e-desktop.sh` takes the packaged application through installing, connecting, editing, failures, profiling, tests and removal.
+- `scripts/measure-desktop.py` times the packaged application; [measurements](docs/evidence/t9-desktop.md).
 
 ### Tests panel
 
@@ -207,7 +257,12 @@ import UILensTesting
 | `Sources/UILensDesktop` | macOS app shell (KMP `uilens-desktop`) |
 | `Sources/UILensMobile` | iPhone and iPad app shell |
 | `Sources/UILensWatch` | Mode B: file filter, debounce, rebuild queue, builders, hosts, FSEvents |
-| `Sources/UILensCLI` | The `uilens` command (`uilens watch`, `uilens test`) |
+| `Sources/UILensApp` | UILens Desktop, the prebuilt application |
+| `Sources/UILensProtocol`, `Sources/UILensTransport` | Messages between the desktop and a preview host, and the Unix socket |
+| `Sources/UILensPreview` | The preview host a project links into its development-only target |
+| `Sources/UILensProject` | `uilens.json`, detection, onboarding, host builds and their cache |
+| `Sources/UILensProfiler`, `Sources/UILensProfile` | Measuring inside the host; statistics, comparison, budgets and export |
+| `Sources/UILensCLI` | The `uilens` command: `init`, `open`, `build`, `test`, `profile`, `doctor`, `watch` |
 | `Sources/UILensTesting` | `StorySnapshots` and `.stories(...)` for test targets |
 | `Sources/UILensGoldens` | Golden comparison with pixel-diff (macOS) |
 | `Sources/UILensTestProbe` | Finds and runs tests (`swift test`, `xcodebuild`), serves the Tests panel |
@@ -219,7 +274,10 @@ import UILensTesting
 | `Samples/DesignSystem/Stories` | Their stories and the `DesignSystemCatalog` app |
 | `Samples/DesignSystem/iOS` | UIKit framework, its stories, the iOS catalog app and its tests (xcodegen) |
 
-- [Install and remove UILens Desktop](docs/install.md)
 - [Implementation brief](AGENT-PROMPT.md)
 - [Milestones](plan/README.md)
 - [Parity with KMP](docs/parity.md)
+
+## License
+
+Apache License 2.0 — see [LICENSE](LICENSE).

@@ -52,7 +52,7 @@ jobs:
       - name: The bundled SDK builds without a network
         run: scripts/check-sdk.sh .build/package/UILens.app/Contents/Resources/SDK
       - name: Packaged desktop end to end
-        run: scripts/e2e-desktop.sh
+        run: scripts/e2e-desktop.sh --require-all
   ios:
     runs-on: macos-latest
     timeout-minutes: 45

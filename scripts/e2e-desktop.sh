@@ -217,6 +217,23 @@ if [ -z "$connected" ]; then not_run "needs a connected project"; else
   else pass "exit status 0"; fi
 fi
 
+stage "Refuse a faulty host"
+real_host="$(find "$work" -type f -name CleanKitPreview -perm +111 -not -path '*.dSYM/*' | head -1)"
+if [ -z "$real_host" ]; then not_run "needs a built host"; else
+  # A desktop of its own, so that nothing the faulty host says reaches the state the other stages use.
+  for fault in "none:hostPID" "protocol:speaks protocol 2.0" "index:catalog of the preview host is not usable" "oversized:frame of 2147483647 bytes"; do
+    faulty_state="$work/faulty-${fault%%:*}"
+    HOME="$work/home" CFFIXED_USER_HOME="$work/home" TMPDIR="$work/tmp/" UILENS_STATE_DIR="$faulty_state" UILENS_FAULT="${fault%%:*}" UILENS_REAL_HOST="$real_host" \
+      "$app/Contents/MacOS/UILensApp" --project "$project" --host "$repo/scripts/faulty-host.py" > "$work/faulty.log" 2>&1 & faulty_pid=$!
+    for ((i = 0; i < 150; i++)); do grep -qsF "${fault#*:}" "$faulty_state"/projects/*/status.json && break; sleep 0.2; done
+    grep -qsF "${fault#*:}" "$faulty_state"/projects/*/status.json || fail "${fault%%:*}: the desktop does not say \"${fault#*:}\""
+    alive "$faulty_pid" || fail "${fault%%:*}: the desktop did not survive"
+    kill "$faulty_pid"; wait "$faulty_pid" || fail "${fault%%:*}: the desktop did not quit cleanly"
+  done
+  alive "$app_pid" || fail "the other desktop is gone"
+  pass "another protocol, a malformed index and an oversized message are named, not fatal"
+fi
+
 stage "Release isolation"
 "$repo/scripts/check-release-isolation.sh" "$project" > "$work/isolation.log" 2>&1 || fail "see the log"
 pass "$([ -n "$connected" ] && echo "with the project connected" || echo "of the clean package, not connected")"
@@ -233,8 +250,12 @@ pass "no process and no socket left"
 
 stage "Disconnect and uninstall"
 # The same steps as in docs/install.md.
-git -C "$project" checkout -q -- .
-rm -rf "$project/uilens.json" "$project/UILensPreview" "$project/.uilens" "$project/.build"
+if [ -n "$connected" ]; then
+  uilens 60 init --remove --yes
+  [ "$status" = 0 ] || fail "init --remove: exit status $status"
+fi
+# The stage that edits a component changed it for good.
+git -C "$project" checkout -q -- "$component"
 [ -z "$(changes)" ] || fail "the project still differs: $(changes)"
 rm -rf "$app" "$state" "$work/home/Library/Caches/UILens" "$work/home/Library/Application Support/UILens"
 left="$(new_traces)"

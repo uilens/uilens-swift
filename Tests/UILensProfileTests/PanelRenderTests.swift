@@ -23,7 +23,7 @@ private struct CardStories: UILensStoriesType {
 @MainActor
 @Suite("Profiling panel", .serialized) struct PanelRenderTests {
     enum State: String, CaseIterable, Sendable {
-        case noHost = "no-host", unsupported, empty, running, completed, cancelled, timedOut = "timed-out", failed, crashed, compared, argChange = "arg-change"
+        case noHost = "no-host", unsupported, empty, running, completed, cancelled, timedOut = "timed-out", failed, crashed, compared, argChange = "arg-change", hostile, atLimits = "at-limits"
     }
 
     func model(_ state: State) async throws -> ProfilingModel {
@@ -51,6 +51,18 @@ private struct CardStories: UILensStoriesType {
             await model.refresh()
             model.start(story, args: [])
             while model.phase != .running(completed: 9, total: 23) { try await Task.sleep(for: .milliseconds(5)) }
+            return model
+        case .hostile, .atLimits:
+            // Whatever numbers and repeats a host sends, the desktop must survive drawing them.
+            func series(_ title: String, _ unit: MetricUnit) -> MetricSeries {
+                MetricSeries(metric: Fixture.mount, title: title, unit: unit, definition: "", availability: .measured, samples: (state == .hostile ? [(Int.min, -1e308), (.max, 1e308), (0, 1), (0, 1)] : [(0, -1e15), (1_000_000_000, 1e15), (5, 5e-324), (5, 5e-324)]).map {
+                    ProfileSample(iteration: $0.0, temperature: .warm, warmup: false, value: $0.1)
+                })
+            }
+            var report = Fixture.report([series("First", .milliseconds), series("Second", .bytes)], spans: [ProfileSpan(name: "", iteration: .min, startMillis: -1e308, durationMillis: 1e308)])
+            report.startedAt = Date(timeIntervalSince1970: 1e300)
+            let model = await ended([.progress(.max, .min), .report(report)]).1
+            model.useAsBaseline()
             return model
         case .completed: return await ended([.report(Fixture.full())]).1
         case .cancelled: return await ended([.report(Fixture.full(.cancelled))]).1

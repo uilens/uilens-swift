@@ -139,6 +139,29 @@ private func failure<T>(_ body: () async throws -> T) async -> WireFailure? {
         #expect(seen == sent)
     }
 
+    /// The first one describes the host; more could only fill the memory of the desktop.
+    @Test func aSecondCatalogEndsTheConnection() async throws {
+        let pair = try await Pair()
+        let catalog = Message.catalog(CatalogPayload(index: Data("{}".utf8), appleIndex: Data(), issues: []))
+        for _ in 0..<3 { pair.host.send(catalog) }
+        var seen = 0
+        for await _ in pair.channel.events { seen += 1 }
+        #expect(seen == 1)
+        #expect(await failure { try await pair.channel.request(.ping) } == WireFailure(.malformed, "The host sent a second catalog"))
+        await pair.channel.close()
+    }
+
+    @Test func aHugeFailureIsCut() async throws {
+        let pair = try await Pair()
+        let huge = Message.failure(WireFailure(.storyFailed, String(repeating: "x", count: 1 << 20)))
+        Task { for await request in pair.host.requests { pair.host.reply(to: request.id, huge) } }
+        #expect(await failure { try await pair.channel.request(.capture(story)) } == WireFailure(.storyFailed, String(repeating: "x", count: SocketChannel.maxFailure)))
+        // Nobody asked for this one, so it is an event and has the limit of an event.
+        pair.host.send(huge)
+        for await _ in pair.channel.events { Issue.record("a failure of 1 MB came through") }
+        await pair.channel.close()
+    }
+
     @Test func aFailureOfTheHostIsThrown() async throws {
         let pair = try await Pair()
         Task { for await request in pair.host.requests { pair.host.reply(to: request.id, .failure(WireFailure(.unknownStory, "no such story"))) } }
@@ -380,6 +403,20 @@ private struct ScriptHost {
         try await Task.sleep(for: .milliseconds(300))
         launching.cancel()
         #expect(await launching.value?.code == .cancelled)
+    }
+
+    /// `simctl install` runs like this: closing a project may cancel it, and a simulator may hang.
+    @Test func aCommandIsStoppedWhenCancelledOrTooSlow() async throws {
+        let sleep = URL(fileURLWithPath: "/bin/sleep")
+        let cancelled = Task { await failure { try await ChildHost.finish(["60"], of: sleep, within: .seconds(30)) } }
+        try await Task.sleep(for: .milliseconds(200))
+        cancelled.cancel()
+        #expect(await cancelled.value?.code == .cancelled)
+        let start = ContinuousClock.now
+        #expect(await failure { try await ChildHost.finish(["60"], of: sleep, within: .milliseconds(200)) }?.code == .timedOut)
+        #expect(start.duration(to: .now) < .seconds(20))
+        #expect(try await ChildHost.finish(["0"], of: sleep, within: .seconds(30)).status == 0)
+        #expect(try await ChildHost.finish(["x"], of: sleep, within: .seconds(30)).status != 0)
     }
 
     @Test func aMissingExecutableIsNamed() async {

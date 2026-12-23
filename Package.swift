@@ -46,9 +46,9 @@ let package = Package(
         // The preview host scene a project's development-only target opens.
         .target(name: "UILensPreview", dependencies: ["UILensCore", "UILensRuntime", "UILensProtocol", "UILensTransport", "UILensProfiler"]),
         // `uilens.json`, project detection, onboarding plan, host builds and their cache.
-        .target(name: "UILensProject", dependencies: ["UILensCore", "UILensProtocol", "UILensWatch"]),
+        .target(name: "UILensProject", dependencies: ["UILensCore", "UILensProtocol", "UILensWatch", "UILensTestProbe"]),
         .executableTarget(name: "UILensApp", dependencies: [
-            "UILensCore", "UILensRuntime", "UILensManager", "UILensProtocol", "UILensTransport", "UILensProfile", "UILensProject", "UILensWatch", "UILensTestProbe",
+            "UILensCore", "UILensRuntime", "UILensManager", "UILensDesktop", "UILensProtocol", "UILensTransport", "UILensProfile", "UILensProject", "UILensWatch", "UILensTestProbe",
         ]),
         // Mode B: watch, rebuild, relaunch. Foundation only, so the CLI never links SwiftUI.
         .target(name: "UILensWatch", dependencies: ["UILensCore"]),
@@ -78,8 +78,9 @@ let package = Package(
         .testTarget(name: "UILensRuntimeTests", dependencies: ["UILensRuntime", "UILensManager"]),
         .testTarget(name: "UILensProtocolTests", dependencies: ["UILensProtocol", "UILensCore"]),
         .testTarget(name: "UILensTransportTests", dependencies: ["UILensTransport", "UILensProtocol"]),
+        .testTarget(name: "UILensAppTests", dependencies: ["UILensApp", "UILensManager", "UILensProtocol", "UILensProject", "UILensTransport", "UILensWatch"]),
         .testTarget(name: "UILensProfileTests", dependencies: ["UILensProfile", "UILensProtocol", "UILensManager"]),
-        .testTarget(name: "UILensProfilerTests", dependencies: ["UILensProfiler", "UILensProfile", "UILensRuntime", "UILensProfilerFixtures"]),
+        .testTarget(name: "UILensProfilerTests", dependencies: ["UILensProfiler", "UILensProfile", "UILensRuntime", "UILensProfilerFixtures", "UILensProfilerHarness"]),
         // Stories with a known cost and a window to show them in, for the profiler's tests and harness.
         .target(name: "UILensProfilerFixtures", dependencies: ["UILensCore", "UILensProtocol", "UILensRuntime", "UILensProfiler"], path: "Tests/UILensProfilerFixtures"),
         // `swift run UILensProfilerHarness`: profiles a fixture in a real application and prints the report.

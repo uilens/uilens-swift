@@ -184,12 +184,13 @@ final class PreviewHost {
         let before = instance
         let profiler = StoryProfiler(surface: self, context: context)
         profile = (id, Task {
+            await stage.beginMeasuring()
+            let answer: Message
             do throws(WireFailure) {
-                let report = try await profiler.run(request) { connection.reply(to: id, .profileEvent(.progress(completed: $0, total: $1))) }
-                connection.reply(to: id, .profileEvent(.finished(report)))
-            } catch {
-                connection.reply(to: id, .failure(error))
-            }
+                answer = .profileEvent(.finished(try await profiler.run(request) { connection.reply(to: id, .profileEvent(.progress(completed: $0, total: $1))) }))
+            } catch { answer = .failure(error) }
+            stage.endMeasuring()
+            connection.reply(to: id, answer)
             profile = nil
             // The desktop still shows what it had selected.
             if let before, instance !== before { mount(before) }
@@ -210,6 +211,7 @@ extension PreviewHost: ProfileSurface {
         self.instance = instance
         stage.environment = instance.environment
         stage.show(instance)
+        StoryProfiler.noteShown(instance.id)
     }
 
     func unmount() {

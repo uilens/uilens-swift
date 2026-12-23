@@ -15,7 +15,11 @@ public actor ReloadWatcher {
     private var control = ReloadControl()
     private var directory: URL?
     private var flushTask: Task<Void, Never>?
+    private var buildTask: Task<Void, Never>?
     private var controlTask: Task<Void, Never>?
+    private var compile: Task<CommandResult, Never>?
+    private var isCancelled = false
+    private var isStopped = false
 
     public init(filter: PathFilter, builder: any HostBuilder, host: any PreviewHost, debounce: TimeInterval = 0.3,
                 log: @escaping @Sendable (String) -> Void = { print($0) }) {
@@ -28,14 +32,24 @@ public actor ReloadWatcher {
     /// The first build and launch. The host is started even if the build fails, when an earlier
     /// build left an executable, so there is a last good preview to show the error over.
     public func start() async {
+        // Learns the counter an earlier session left, so that a request made from here on counts.
+        await pollControl()
+        // Saves during the first build wait behind it like behind any other.
+        _ = queue.submit(ChangeBatch(paths: [], firstChangeAt: Date()))
         status.phase = .building
         await publish()
-        let result = await builder.build()
-        let millis = result.millis
-        status.firstBuildMillis = millis
-        await appendTiming(ReloadTiming(kind: .firstBuild, millis: millis))
-        log("First build \(result.succeeded ? "succeeded" : "failed") in \(millis) ms")
-        await finishBuild(result, millis: millis, batch: nil)
+        if let result = await runBuilder() {
+            let millis = result.millis
+            status.firstBuildMillis = millis
+            await appendTiming(ReloadTiming(kind: .firstBuild, millis: millis))
+            log("First build \(result.succeeded ? "succeeded" : "failed") in \(millis) ms")
+            await finishBuild(result, millis: millis, batch: nil)
+        } else {
+            await buildWasCancelled()
+        }
+        // Stopped during the first build: nobody would end what starts here.
+        guard !isStopped else { return }
+        if let waiting = queue.finish() { buildTask = Task { await rebuildAll(from: waiting) } }
         controlTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(400))
@@ -45,9 +59,49 @@ public actor ReloadWatcher {
     }
 
     public func stop() async {
+        isStopped = true
         controlTask?.cancel()
         flushTask?.cancel()
+        buildTask?.cancel()
+        queue.dropWaiting()
+        compile?.cancel()
         await host.stop()
+        await hostChanged(pid: nil)
+    }
+
+    /// The host came or went without a build: it crashed, or its owner started it again.
+    public func hostChanged(pid: Int32?) async {
+        status.hostPID = pid
+        await publish()
+    }
+
+    /// Stops the compiler and what waits behind it. The host stays, and the next change or request
+    /// builds again. False when nothing was being compiled.
+    @discardableResult
+    public func cancelBuild() -> Bool {
+        guard let compile else { return false }
+        isCancelled = true
+        queue.dropWaiting()
+        compile.cancel()
+        return true
+    }
+
+    /// Nil when the build was stopped on request, which is not a failure of the code.
+    private func runBuilder() async -> CommandResult? {
+        isCancelled = false
+        let task = Task { await builder.build() }
+        compile = task
+        let result = await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
+        compile = nil
+        return isCancelled && !result.succeeded ? nil : result
+    }
+
+    private func buildWasCancelled() async {
+        log("Build cancelled")
+        // A build asked for since then starts at once and says so itself.
+        guard queue.waiting == nil else { return }
+        (status.phase, status.message, status.changed, status.diagnostics) = (.idle, "Build cancelled", [], [])
+        await publish()
     }
 
     /// Called with raw file-system paths; anything outside the allowlist is dropped here.
@@ -77,14 +131,22 @@ public actor ReloadWatcher {
     private func flush() async {
         // Watch opt-out: keep collecting, build once resumed.
         guard !control.paused, let batch = coalescer.take(at: Date()) else { return }
-        await submit(batch)
+        // Behind a running build this only queues.
+        guard queue.running == nil else { return await submit(batch) }
+        // Not in the timer's task: the next save cancels that one, and a cancelled task kills its compiler.
+        buildTask = Task { await submit(batch) }
     }
 
     private func submit(_ batch: ChangeBatch) async {
-        guard var next = queue.submit(batch) else {
+        guard let next = queue.submit(batch) else {
             log("Queued \(batch.paths.count) change(s) behind the running build")
             return
         }
+        await rebuildAll(from: next)
+    }
+
+    private func rebuildAll(from batch: ChangeBatch) async {
+        var next = batch
         while true {
             await rebuild(next)
             guard let waiting = queue.finish() else { break }
@@ -97,7 +159,7 @@ public actor ReloadWatcher {
         status.changed = batch.paths
         await publish()
         log(batch.manual ? "Manual reload" : "Rebuilding for \(batch.paths.map { ($0 as NSString).lastPathComponent }.joined(separator: ", "))")
-        let result = await builder.build()
+        guard let result = await runBuilder() else { return await buildWasCancelled() }
         await appendTiming(ReloadTiming(kind: .build, millis: result.millis))
         await finishBuild(result, millis: result.millis, batch: batch)
     }

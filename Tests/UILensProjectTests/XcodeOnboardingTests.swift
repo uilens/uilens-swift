@@ -36,6 +36,35 @@ private let hasXcode = FileManager.default.fileExists(atPath: "/usr/bin/xcodebui
         #expect(failed.diagnostics.first?.file.hasSuffix("ShopUI/View.swift") == true && failed.diagnostics.first?.line == 3)
     }
 
+    /// `xcodebuild` resolves the packages of packages too, and before it answers anything.
+    @Test func asksBeforeALocalPackageDownloadsAnother() async throws {
+        let sandbox = try Sandbox()
+        var files = Fixture.xcode()
+        files["Shop.xcodeproj/project.pbxproj"] = files["Shop.xcodeproj/project.pbxproj"]!
+            .replacingOccurrences(of: "projectDirPath = \"\";", with: "packageReferences = (B00000000000000000000007, ); projectDirPath = \"\";")
+            .replacingOccurrences(of: "objects = {\n", with: "objects = {\nB00000000000000000000007 = {isa = XCLocalSwiftPackageReference; relativePath = Kit; };\n")
+        for (path, text) in Fixture.package { files["Kit/\(path)"] = text }
+        files["Kit/Package.swift"] = files["Kit/Package.swift"]!.replacingOccurrences(of: "    targets: [.target(", with: "    dependencies: [.package(url: \"https://example.invalid/far.git\", from: \"1.0.0\")],\n    targets: [.target(")
+        try sandbox.write(files, in: "Shop")
+        let original = try sandbox.snapshot(of: "Shop")
+        let refused = await #expect(throws: ProjectError.self) { try await ProjectDetector(root: sandbox.url.appendingPathComponent("Shop")).detect() }
+        #expect(refused?.needsDownload == true && refused?.message.contains("https://example.invalid/far.git") == true, "\(String(describing: refused))")
+        #expect(try sandbox.snapshot(of: "Shop") == original)
+    }
+
+    /// Nobody watches a project outside the root, so its files have to count.
+    @Test func countsTheFilesOfAReferencedProjectOutside() async throws {
+        let sandbox = try Sandbox()
+        try sandbox.write(Fixture.xcode(), in: "Shared")
+        let project = Fixture.xcode()["Shop.xcodeproj/project.pbxproj"]!
+            .replacingOccurrences(of: "projectDirPath = \"\";", with: "projectReferences = ({ProductGroup = B00000000000000000000006; ProjectRef = B00000000000000000000007; }, ); projectDirPath = \"\";")
+            .replacingOccurrences(of: "objects = {\n", with: "objects = {\nB00000000000000000000007 = {isa = PBXFileReference; path = ../../Shared/Shop.xcodeproj; sourceTree = \"<group>\"; };\n")
+        try sandbox.write(["Shop/UILensPreview/P.xcodeproj/project.pbxproj": project])
+        let config = ProjectConfig(name: "Shop", host: .xcode(container: "UILensPreview/P.xcodeproj", scheme: "P", platform: .macOS, bundleId: "a.b", productName: nil), watch: ["."])
+        let found = try await HostBuilder(project: Project(root: sandbox.url.appendingPathComponent("Shop"), config: config)).dependencies()
+        #expect(found.local.map { Project.realPath($0.path) } == [sandbox.url.appendingPathComponent("Shared").path] && found.remote.isEmpty, "\(found)")
+    }
+
     @Test func explainsThatAnAppCannotBeImported() async throws {
         let sandbox = try Sandbox()
         try sandbox.write(Fixture.xcode(frameworks: []), in: "Shop")

@@ -39,7 +39,9 @@ public struct ProfilingSetup: Hashable, Sendable {
         switch (spec.type, spec.control) {
         case (.boolean, _): "false,true"
         case (.enumeration(let options), _): options.joined(separator: ",")
-        case (.integer, .range(let lo, let hi, _)): "\(Int(lo)),\(Int(hi))"
+        case (.integer, .range(let lo, let hi, _)):
+            // The range comes from the project; Int(_:) would trap on one no Int can hold.
+            if let lo = Int(exactly: lo), let hi = Int(exactly: hi) { "\(lo),\(hi)" } else { "" }
         case (.decimal, .range(let lo, let hi, _)): "\(lo),\(hi)"
         default: ""
         }

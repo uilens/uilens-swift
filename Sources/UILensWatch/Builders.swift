@@ -17,13 +17,13 @@ public struct SwiftPMBuilder: HostBuilder {
     public init(package: URL, product: String) { (self.package, self.product) = (package, product) }
 
     public var summary: String { "swift build --product \(product) (\(package.lastPathComponent))" }
-    public var command: [String] { ["swift", "build", "--package-path", package.path, "--product", product] + options }
+    public var command: [String] { ["xcrun", "swift", "build", "--package-path", package.path, "--product", product] + options }
 
     public func build() async -> CommandResult { await build(onLine: nil) }
     public func build(onLine: (@Sendable (String) -> Void)?) async -> CommandResult { await Command.run(command, onLine: onLine) }
 
     public func executable() async throws -> URL {
-        let result = await Command.run(["swift", "build", "--package-path", package.path] + options + ["--show-bin-path"])
+        let result = await Command.run(["xcrun", "swift", "build", "--package-path", package.path] + options + ["--show-bin-path"])
         guard result.succeeded, let line = result.output.split(separator: "\n").last else { throw WatchError("Cannot find the build directory of \(package.path)") }
         return URL(fileURLWithPath: String(line)).appendingPathComponent(product)
     }

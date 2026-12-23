@@ -18,7 +18,11 @@ extension ProfilerTests {
 struct ProfileRunTests {
     let system = ScriptedSystem()
     let surface: ScriptedSurface
-    init() { surface = ScriptedSurface(system) }
+    init() throws {
+        surface = ScriptedSurface(system)
+        // Tests without a warm-up count their first iteration too, whichever test runs first.
+        for story in ["plain", "interactive"] { StoryProfiler.noteShown(try StoryId("scripted--\(story)")) }
+    }
 
     func request(_ story: String = "plain", _ scenario: ProfileScenario = .mount, warmup: Int = 1, iterations: Int = 3, timeoutMillis: Int = 60_000) throws -> ProfileRequest {
         ProfileRequest(selection: Selection(story: try StoryId("scripted--\(story)")), scenario: scenario, warmup: warmup, iterations: iterations, timeoutMillis: timeoutMillis)
@@ -35,7 +39,7 @@ struct ProfileRunTests {
         #expect(report[.mountLayout].measured == Array(repeating: 1000 * (1.0 / 128 + ScriptedSystem.layout), count: 3).map(rounded))
         #expect(report[.mountCommit].measured == Array(repeating: 1000 * (1.0 / 128 + ScriptedSystem.commit), count: 3).map(rounded))
         #expect(report[.mountReady].measured == report[.mountCommit].measured)
-        #expect(report[.mountTeardown].measured == Array(repeating: 1000 * ScriptedSystem.commit, count: 3).map(rounded))
+        #expect(report[.mountTeardown].measured == Array(repeating: 1000 * ScriptedSystem.turn, count: 3).map(rounded))
         for (frame, commit) in zip(report[.mountFrame].measured, report[.mountCommit].measured) {
             #expect(frame >= commit && frame - commit <= 1000 * ScriptedSystem.refresh)
         }
@@ -43,6 +47,13 @@ struct ProfileRunTests {
         #expect(report[.mountCommit].samples.map(\.iteration) == [0, 1, 2, 3])
         #expect(surface.mounts == 4 && surface.hostView == nil && !system.isRunning)
         #expect(Distribution(report[.mountCreate].measured)?.p95 == 3.9063)
+    }
+
+    @Test func everyMountAfterTheFirstStartsRightAfterARefresh() async throws {
+        surface.mountCost = 1.0 / 300
+        _ = try await run(request())
+        #expect(surface.mountedAt.count == 4)
+        for start in surface.mountedAt.dropFirst() { #expect(start.truncatingRemainder(dividingBy: ScriptedSystem.refresh) == 0) }
     }
 
     @Test func onlyTheFirstMountOfAStoryInAProcessIsCold() async throws {
@@ -59,7 +70,7 @@ struct ProfileRunTests {
     @Test func cancellingReturnsWhatWasCollected() async throws {
         let request = try request(iterations: 100)
         var task: Task<ProfileReport, any Error>?
-        // Every mount iteration commits twice; the fifth commit is the third iteration's mount.
+        // Every mount iteration waits for a commit and for the end of the teardown; the fifth wait is the third iteration's mount.
         system.beforeCommit = { if $0 == 5 { task?.cancel() } }
         task = Task { try await run(request) }
         let report = try await #require(task).value
@@ -92,7 +103,7 @@ struct ProfileRunTests {
         system.losesCommits = true
         let commits = try await run(request(iterations: 1))
         #expect(commits.outcome == .completed)
-        for id in [MetricId.mountLayout, .mountCommit, .mountFrame, .mountReady, .mountTeardown] {
+        for id in [MetricId.mountLayout, .mountCommit, .mountFrame, .mountReady] {
             #expect(commits[id].samples.isEmpty)
             #expect(commits[id].availability.reason?.contains("not laid out within 2 s") == true)
         }
@@ -206,10 +217,10 @@ struct ProfileRunTests {
     @Test func whatNobodyCanSeeIsUnsupported() async throws {
         let report = try await run(request())
         #expect(report[.displayPasses].availability.reason?.contains("no public API") == true)
-        #expect(report[.layoutPasses].availability.reason?.contains("StoryContainerView") == true)
+        #expect(report[.layoutPasses].availability.reason?.contains("only macOS") == true)
         #expect(report[.bodyEvaluations].availability.reason?.contains("countBody()") == true)
         system.seesPasses = true
-        #expect(try await run(request())[.layoutPasses].measured == [2, 2, 2])
+        #expect(try await run(request())[.layoutPasses].measured == [1, 1, 1])
     }
 
     @Test func oneRunAtATime() async throws {
@@ -231,6 +242,15 @@ struct ProfileRunTests {
         #expect(report.problem?.contains("a report holds 120000 samples") == true)
         let samples = report.series.map(\.samples.count).reduce(0, +)
         #expect(samples >= ProfileReport.maxSamples && samples < ProfileReport.maxSamples + 100)
+        _ = try WireFormat.encode(Envelope(id: 1, message: .profileEvent(.finished(report))))
+    }
+
+    /// Its frames alone are more than a report holds.
+    @Test func oneLongObservationKeepsWhatFits() async throws {
+        let report = try await run(request("plain", .observe(durationMillis: 1_000_000), warmup: 0, iterations: 1, timeoutMillis: 3_600_000))
+        #expect(report.outcome == .failed)
+        #expect(report.problem?.contains("a report holds 120000 samples") == true)
+        #expect(report[.frameInterval].samples.count == ProfileReport.maxSamples)
         _ = try WireFormat.encode(Envelope(id: 1, message: .profileEvent(.finished(report))))
     }
 
