@@ -44,7 +44,10 @@ private struct Raw {
         channel = SocketChannel(connection: arrival.0, hello: arrival.1, welcome: arrival.2)
     }
     func write(_ data: Data) throws { try UnixSocket.write(fd, data) }
-    func read() throws -> Envelope { try UnixSocket.readFrame(fd, limit: WireFormat.maxFrame, before: .now + .seconds(5)) }
+    /// Off the pool: the answer it waits for is written by a task that needs a thread there.
+    func read() async throws -> Envelope {
+        try await blocking { [fd] () throws(WireFailure) in try UnixSocket.readFrame(fd, limit: WireFormat.maxFrame, before: .now + .seconds(5)) }
+    }
 }
 
 extension SocketChannel {
@@ -252,7 +255,7 @@ private func failure<T>(_ body: () async throws -> T) async -> WireFailure? {
         let raw = try await Raw()
         defer { close(raw.fd) }
         let waiting = Task { await failure { try await raw.channel.request(.ping) } }
-        _ = try raw.read()
+        _ = try await raw.read()
         try raw.write(bytes)
         #expect(await waiting.value?.code == .malformed)
         for await _ in raw.channel.events {}
@@ -271,12 +274,12 @@ private func failure<T>(_ body: () async throws -> T) async -> WireFailure? {
         defer { close(raw.fd) }
         let body = Data(#"{"id":41,"message":{"type":"teleport","payload":{}}}"#.utf8)
         try raw.write(Data([0, 0, 0, UInt8(body.count)]) + body)
-        let answer = try raw.read()
+        let answer = try await raw.read()
         #expect(answer.replyTo == 41)
         guard case .failure(let refused) = answer.message else { Issue.record("\(answer)"); return }
         #expect(refused.code == .unsupported)
         let asking = Task { try await raw.channel.request(.ping) }
-        let ping = try raw.read()
+        let ping = try await raw.read()
         try raw.write(WireFormat.encode(Envelope(id: 2, replyTo: ping.id, message: .ok)))
         #expect(try await asking.value == .ok)
         await raw.channel.close()
