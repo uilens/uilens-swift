@@ -42,8 +42,12 @@ public enum Command {
         }
         let child = ChildProcess(process)
         return await withTaskCancellationHandler {
-            // Drain the pipe off the caller's thread: a full pipe buffer would block the child forever.
-            let data = await Task.detached { Self.drain(pipe.fileHandleForReading, onLine: onLine) }.value
+            // Drain the pipe while the child runs: a full pipe buffer would block it forever. Not in a
+            // task: the read blocks until the child ends, and a few builds at once would take every
+            // thread of the concurrency pool, which has one per core.
+            let data = await withCheckedContinuation { continuation in
+                DispatchQueue(label: "uilens.command.output").async { continuation.resume(returning: Self.drain(pipe.fileHandleForReading, onLine: onLine)) }
+            }
             var status: Int32 = -1
             for await code in exited { status = code }
             let elapsed = started.duration(to: .now)
