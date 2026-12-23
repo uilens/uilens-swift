@@ -79,7 +79,7 @@ public enum Doctor {
                 add("Dependencies", ready ? .passed : .warning, ready ? "downloaded" : "not downloaded: \(remote.joined(separator: ", "))", ready ? nil : "uilens build --resolve")
             }
             let records = ((try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "json" }.compactMap(BuildRecord.load)
-            add("Last build", records.isEmpty ? .warning : .passed, records.isEmpty ? "none" : records.map { "\($0.inputs.configuration): \($0.isIntact ? $0.artifact.path : "missing, will be built again")" }.joined(separator: "; "),
+            add("Last build", records.isEmpty ? .warning : .passed, records.isEmpty ? "none" : records.map { "\($0.inputs.configuration): \($0.isIntact ? $0.artifact.path : "missing or changed, will be built again")" }.joined(separator: "; "),
                 records.isEmpty ? "uilens build" : nil)
         } catch { add("Preview host", .failed, error.message) }
         return checks

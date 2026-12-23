@@ -48,12 +48,16 @@ public struct HostBuilder: ProjectHostBuilding {
     }
 
     public static func buildDirectory(of root: URL) -> URL {
-        let id = Project.id(for: root)
+        cache.appendingPathComponent(Project.id(for: root))
+    }
+
+    /// Everything UILens keeps outside projects while building. Safe to delete.
+    static var cache: URL {
         // Where everything else of the desktop goes too, when a test or a script moves it.
         if let state = ProcessInfo.processInfo.environment["UILENS_STATE_DIR"], !state.isEmpty {
-            return URL(fileURLWithPath: state).appendingPathComponent("builds/\(id)")
+            return URL(fileURLWithPath: state).appendingPathComponent("builds")
         }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Caches/UILens/Projects/\(id)")
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Caches/UILens/Projects")
     }
 
     /// Deletes the build products, so the next build starts from nothing.
@@ -70,7 +74,7 @@ public struct HostBuilder: ProjectHostBuilding {
             outcome.result.output = DiagnosticParser.plain(outcome.result.output)
             return outcome
         } catch {
-            var outcome = HostBuildOutcome(artifact: nil, result: CommandResult(status: 1, output: error.message), diagnostics: [], command: "", reused: false)
+            var outcome = HostBuildOutcome(artifact: nil, result: CommandResult(status: 1, output: Task.isCancelled ? "Cancelled" : error.message), diagnostics: [], command: "", reused: false)
             outcome.needsDownload = error.needsDownload
             return outcome
         }
