@@ -113,7 +113,7 @@ The Profiling tab measures the selected story, with its current args and environ
 
 - **Setup**: scenario (mount, arg change, interaction, observe), warm-up and measured iterations, timeout, label. For an arg change, type the values to alternate, separated by commas. For an interaction, choose one that the story declares with `s.interaction("name") { … }`.
 - **Start** (⌘↩) and **Stop** (⌘.). A stopped run keeps what was measured and is marked cancelled.
-- **Metrics**: p50, p95, minimum, maximum and interquartile range (IQR, p75 − p25) of the measured warm iterations. Warm-up and cold samples are left out of these numbers, in budgets and comparisons too, but drawn in the chart. Without a warm-up the first iteration of a fresh host is the cold start, so measure at least two: measured samples as dots, warm-up as rings, cold as diamonds. Open a metric for its chart, definition, mean and standard deviation.
+- **Metrics**: p50, p95, minimum, maximum and interquartile range (IQR, p75 − p25) of the measured warm iterations. Warm-up and cold samples are left out of these numbers, in budgets and comparisons too, but drawn in the chart: measured samples as dots, warm-up as rings, cold as diamonds. Without a warm-up the first iteration of a fresh host is the cold start, so measure at least two. Open a metric for its chart, definition, mean and standard deviation.
 - A metric that could not be measured says "Unknown" and why. It is never shown as 0.
 - **Stalls**: the 50 longest; the export has all of them.
 - **Export**: the JSON report as it is, or CSV.
