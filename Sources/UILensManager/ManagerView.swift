@@ -96,20 +96,22 @@ struct StoryColumn: View {
     }
 }
 
-/// Controls and Tests tabs of the side panel (KMP `SideTab`).
+/// Controls and Tests tabs of the side panel (KMP `SideTab`), and Profiling where a preview host is
+/// connected.
 public struct SideTabsView<Tests: View>: View {
     @Bindable var state: ManagerState
     let tests: Tests
 
     public var body: some View {
         VStack(spacing: 0) {
-            Picker("", selection: $state.sideTab) {
+            Picker("", selection: Binding(get: { tab }, set: { state.sideTab = $0 })) {
                 Text("Controls").tag(SideTab.controls)
                 Text("Tests").tag(SideTab.tests)
+                if state.profiling != nil { Text("Profiling").tag(SideTab.profiling) }
             }
             .pickerStyle(.segmented).labelsHidden().padding(8)
             .accessibilityIdentifier("uilens.sidetab")
-            switch state.sideTab {
+            switch tab {
             case .controls:
                 if let instance = state.current { ControlsPanelView(state: state, instance: instance) } else { Spacer() }
             case .tests:
@@ -118,9 +120,14 @@ public struct SideTabsView<Tests: View>: View {
                 } else {
                     tests
                 }
+            case .profiling:
+                if let model = state.profiling { ProfilingPanel(state: state, model: model) }
             }
         }
     }
+
+    /// A saved Profiling tab is kept but not shown in a catalog that cannot profile.
+    private var tab: SideTab { state.sideTab == .profiling && state.profiling == nil ? .controls : state.sideTab }
 }
 
 public struct TestsUnavailableView: View {

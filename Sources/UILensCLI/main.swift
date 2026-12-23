@@ -120,6 +120,8 @@ let arguments = CommandLine.arguments.dropFirst()
 switch arguments.first {
 case "watch": watch(arguments.dropFirst())
 case "test": test(arguments.dropFirst())
+case "init", "open", "build", "doctor": projectCommand(arguments.first!, arguments.dropFirst())
+case "profile": profileCommand(arguments.dropFirst())
 default:
     print(usage)
     exit(arguments.isEmpty || arguments.first == "--help" ? 0 : 64)
