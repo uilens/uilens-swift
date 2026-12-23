@@ -10,7 +10,7 @@ scripts/package-app.sh
 
 It writes to `.build/package`:
 
-- `UILens.app` — the desktop, `Contents/Helpers/uilens` and `Contents/Resources/SDK`;
+- `UILens.app` — the desktop, `Contents/Helpers/uilens`, `Contents/Resources/SDK` and `Contents/Resources/Licenses`;
 - `UILens-<version>-macos-arm64.zip` and `SHA256SUMS`.
 
 The version and the protocol come from `Sources/UILensProtocol/Handshake.swift` (`scripts/version.sh`); change them there only. `Info.plist` records the commit as `UILensCommit`, with `-dirty` when the checkout had changes. The same commit with the same Xcode gives the same application in any directory. The ZIP also records the owner of the files, so its checksum may differ between Macs.
@@ -33,7 +33,7 @@ The **Alpha candidate** workflow does all of this on a hosted runner, for a vers
 
 ## Publish, after the owner's approval
 
-1. Settle what the notes in `docs/releases/` say about this build, and that the repository has a licence.
+1. Settle what the notes in `docs/releases/` say about this build.
 2. Take the files of the green workflow run rather than a local build:
 
    ```bash

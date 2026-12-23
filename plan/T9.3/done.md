@@ -18,4 +18,4 @@ Merged with [PR 3](https://github.com/uilens/uilens-swift/pull/3) and [PR 8](htt
 
 - Signing with a Developer ID, notarization and a DMG.
 - The Gatekeeper message of a downloaded copy was not seen; install.md describes it from Apple's documentation.
-- Publication: it needs the creator's word and a licence for the repository.
+- Publication: it needs the creator's word.

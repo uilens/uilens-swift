@@ -277,3 +277,7 @@ import UILensTesting
 - [Implementation brief](AGENT-PROMPT.md)
 - [Milestones](plan/README.md)
 - [Parity with KMP](docs/parity.md)
+
+## License
+
+Apache License 2.0 — see [LICENSE](LICENSE).
