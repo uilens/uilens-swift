@@ -30,7 +30,7 @@ _offlineSDK: {
 }
 
 _job: {
-	"runs-on":         _runner
+	"runs-on":         string | *_runner
 	"timeout-minutes": int | *30
 	steps: [...]
 }
@@ -49,6 +49,8 @@ workflows: ci: {
 
 	jobs: {
 		generated: _job & {
+			// Needs no Mac, and hosted Macs are the ones that run short.
+			"runs-on":         "ubuntu-latest"
 			"timeout-minutes": 10
 			steps: [_checkout, _mise, {
 				name: "Workflows match ci/*.cue"
