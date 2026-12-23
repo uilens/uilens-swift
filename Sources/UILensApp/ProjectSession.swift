@@ -85,6 +85,7 @@ final class ProjectSession: Identifiable {
     @ObservationIgnored private var watcher: ReloadWatcher?
     @ObservationIgnored private var events: FileEventSource?
     @ObservationIgnored private var tests: TestServer?
+    @ObservationIgnored private var findingTests: Task<Void, Never>?
     @ObservationIgnored private var link: HostLink?
     @ObservationIgnored private var artifact: HostArtifact?
     @ObservationIgnored private var starting: Task<Void, Never>?
@@ -158,10 +159,11 @@ final class ProjectSession: Identifiable {
         isStopped = true
         events?.stop()
         starting?.cancel()
+        findingTests?.cancel()
         await tests?.stop()
         await watcher?.stop()
-        // The compiler gets the time to end; it would go on without the desktop.
-        for _ in 0..<60 where isBuilding { try? await Task.sleep(for: .milliseconds(50)) }
+        // The compiler and a download get the time to end; they would go on without the desktop.
+        for _ in 0..<60 where isBuilding || findingTests != nil { try? await Task.sleep(for: .milliseconds(50)) }
         store.flush()
     }
 
@@ -310,6 +312,8 @@ final class ProjectSession: Identifiable {
         do { _ = try await channel.request(.ping, timeout: .seconds(1)) } catch { reason = error.message }
         guard number == connection, self.channel != nil else { return }
         await dropHost()
+        // Stopping a process takes a while, and a build may have brought the next host meanwhile.
+        guard number == connection, self.channel == nil else { return }
         (hostPhase, problem) = (.lost, reason)
         await watcher?.hostChanged(pid: nil)
         restarts.removeAll { $0 < .now - .seconds(60) }
@@ -371,7 +375,8 @@ final class ProjectSession: Identifiable {
     func findTests(downloading: Bool = false) {
         guard tests == nil, !isTesting, !isStopped, let watcher else { return }
         (isTesting, missingTestPackages, problem) = (true, nil, nil)
-        Task {
+        findingTests = Task {
+            defer { findingTests = nil }
             do throws(ProjectError) {
                 let found = try await tools.tests(project, simulator, downloading)
                 guard !isStopped else { return }

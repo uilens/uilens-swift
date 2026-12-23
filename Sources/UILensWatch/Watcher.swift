@@ -19,6 +19,7 @@ public actor ReloadWatcher {
     private var controlTask: Task<Void, Never>?
     private var compile: Task<CommandResult, Never>?
     private var isCancelled = false
+    private var isStopped = false
 
     public init(filter: PathFilter, builder: any HostBuilder, host: any PreviewHost, debounce: TimeInterval = 0.3,
                 log: @escaping @Sendable (String) -> Void = { print($0) }) {
@@ -46,6 +47,8 @@ public actor ReloadWatcher {
         } else {
             await buildWasCancelled()
         }
+        // Stopped during the first build: nobody would end what starts here.
+        guard !isStopped else { return }
         if let waiting = queue.finish() { buildTask = Task { await rebuildAll(from: waiting) } }
         controlTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -56,6 +59,7 @@ public actor ReloadWatcher {
     }
 
     public func stop() async {
+        isStopped = true
         controlTask?.cancel()
         flushTask?.cancel()
         buildTask?.cancel()

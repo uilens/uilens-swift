@@ -72,8 +72,8 @@ sequenceDiagram
 - **IDs.** Stories are named by `StoryId`, tests by `TestId`, as in `index.json` schema 1. The catalog message carries the exact file bytes, so one reader validates both.
 - **Failures.** `failure {code, message}`. A frame that is empty, too large or unreadable closes the connection, since the next boundary is unknown.
 - **Cancellation.** `cancel` names the request; the cancelled request still gets its own answer: a cancelled profile sends a report of what it measured. Every request has a timeout on the desktop side.
-- **Trust.** The host runs project code: everything it sends is untrusted. The desktop bounds sizes, validates the index, leaves out stories it cannot show with a notice, and never evaluates or opens what a host names without the user asking.
-- **Builds.** Opening a project runs its build, package plugins and build scripts included, as Xcode does. Open only projects you trust. Packages are downloaded only after a click on Download Packages, which counts for one build.
+- **Trust.** The host runs project code: everything it sends is untrusted. The desktop bounds sizes, takes one catalog per connection, validates the index, leaves out stories it cannot show with a notice, and never evaluates or opens what a host names without the user asking.
+- **Builds.** Opening a project runs its build, package plugins and build scripts included, as Xcode does. Open only projects you trust. Packages are downloaded only after a click on Download Packages, which counts for one build. The versions downloaded that way are remembered, so another pinned version asks again.
 
 ## Interactive preview
 

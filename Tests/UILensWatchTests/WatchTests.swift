@@ -204,6 +204,19 @@ struct WatcherTests {
         await watcher.stop()
     }
 
+    @Test func stoppedDuringTheFirstBuildItStaysStopped() async throws {
+        let builder = SlowBuilder(), host = FakeHost(directory: directory)
+        let watcher = ReloadWatcher(filter: PathFilter(roots: ["/r"]), builder: builder, host: host, debounce: 0.02, log: { _ in })
+        let first = Task { await watcher.start() }
+        try await waitFor { await builder.started == 1 }
+        await watcher.stop()
+        await first.value
+        #expect(await builder.cancelled == 1)
+        try JSONEncoder().encode(ReloadControl(reloadRequests: 1)).write(to: directory.appendingPathComponent(ReloadFiles.control))
+        try await Task.sleep(for: .milliseconds(900))
+        #expect(await builder.started == 1, "it still looks for requests")
+    }
+
     @Test func aSaveDuringABuildWaitsAndDoesNotStopIt() async throws {
         let builder = SlowBuilder(), host = FakeHost(directory: directory)
         let watcher = ReloadWatcher(filter: PathFilter(roots: ["/r"]), builder: builder, host: host, debounce: 0.02, log: { _ in })

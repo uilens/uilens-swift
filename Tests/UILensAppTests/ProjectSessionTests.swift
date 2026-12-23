@@ -19,6 +19,8 @@ private final class FakeHost: HostChannel, @unchecked Sendable {
     private var log: [Message] = []
     private var ended: String?
     private(set) var cancels = 0
+    private var isBlocked = false
+    private var closeTakes = Duration.zero
     private let still: Data
 
     init(pid: Int32, catalog: CatalogPayload?, still: Data = FakeHost.png(width: 4, height: 2)) {
@@ -37,11 +39,18 @@ private final class FakeHost: HostChannel, @unchecked Sendable {
     var received: [Message] { lock.withLock { log } }
     var isClosed: Bool { lock.withLock { ended != nil } }
     func emit(_ message: Message) { send.yield(message) }
+    /// A story keeps the main thread: requests time out, and a ping is answered once it is free again.
+    func block(_ blocked: Bool) { lock.withLock { isBlocked = blocked } }
+    func closeSlowly(_ time: Duration) { lock.withLock { closeTakes = time } }
     func crash() { end("The preview host was killed by signal 9.") }
     private func end(_ reason: String) { lock.withLock { ended = ended ?? reason }; send.finish() }
 
     func request(_ message: Message, timeout: Duration) async throws(WireFailure) -> Message {
         if let reason = lock.withLock({ log.append(message); return ended }) { throw WireFailure(.disconnected, reason) }
+        if lock.withLock({ isBlocked }) {
+            guard message == .ping else { throw WireFailure(.timedOut, "no answer") }
+            while lock.withLock({ isBlocked }) { do { try await Task.sleep(for: .milliseconds(10)) } catch { throw WireFailure(.cancelled, "") } }
+        }
         // What a real host says about a story without a size.
         if case .capture = message, still.isEmpty { throw WireFailure(.storyFailed, "The story has no size") }
         return switch message {
@@ -54,7 +63,10 @@ private final class FakeHost: HostChannel, @unchecked Sendable {
         AsyncThrowingStream { $0.yield(.profileEvent(.progress(completed: 1, total: 2))); $0.finish() }
     }
     func cancelExchanges() async { lock.withLock { cancels += 1 } }
-    func close() async { end("closed") }
+    func close() async {
+        end("closed")
+        try? await Task.sleep(for: lock.withLock { closeTakes })
+    }
 }
 
 /// Hands out hosts and build results one after another; the last one repeats.
@@ -247,6 +259,56 @@ struct ProjectSessionTests {
         await session.dropAndRestart()
         #expect(session.hostPhase == .running && session.problem == nil && shop.builds.count == 1)
         await session.stop()
+    }
+
+    @Test func aHostThatAnswersAgainIsShownAgain() async throws {
+        let shop = Workshop(catalog()), session = try session(shop)
+        defer { try? FileManager.default.removeItem(at: root) }
+        session.start()
+        try await eventually("connected") { session.stills[one] != nil }
+        shop.last!.block(true)
+        session.manager?.set("label", .text("slow"))
+        try await eventually("the silence is reported") { session.problem?.contains("does not answer") == true }
+        let asked = shop.last!.received.count
+        shop.last!.block(false)
+        try await eventually("nothing is wrong any more") { session.problem == nil }
+        #expect(shop.last!.received.dropFirst(asked).contains { if case .capture = $0 { true } else { false } })
+        #expect(session.hostPhase == .running && shop.launches == 1)
+        await session.stop()
+    }
+
+    @Test func theEndOfTheOldHostDoesNotCostTheNewOne() async throws {
+        let shop = Workshop(catalog()), session = try session(shop)
+        defer { try? FileManager.default.removeItem(at: root) }
+        session.start()
+        try await eventually("connected") { session.stills[one] != nil }
+        shop.last!.closeSlowly(.seconds(1))
+        shop.last!.crash()
+        try await eventually("the old host is being stopped") { session.channel == nil }
+        session.rebuild()
+        try await eventually("the next host is there") { shop.launches == 2 && session.hostPhase == .running }
+        try await Task.sleep(for: .milliseconds(1200))
+        #expect(session.hostPhase == .running && session.problem == nil && shop.launches == 2)
+        await session.stop()
+    }
+
+    @Test func aProjectThatClosesStopsLookingForTests() async throws {
+        let shop = Workshop(catalog())
+        defer { try? FileManager.default.removeItem(at: root) }
+        let ends = OSAllocatedUnfairLock(initialState: 0)
+        var tools = shop.tools
+        tools.tests = { _, _, _ throws(ProjectError) in
+            try? await Task.sleep(for: .seconds(60))
+            ends.withLock { $0 += 1 }
+            throw ProjectError("interrupted")
+        }
+        let session = try session(shop, tools: tools)
+        session.start()
+        try await eventually("connected") { session.stills[one] != nil }
+        session.findTests()
+        try await Task.sleep(for: .milliseconds(50))
+        await session.stop()
+        #expect(ends.withLock { $0 } == 1)
     }
 
     @Test func anUnusableCatalogLeavesTheGoodHostInPlace() async throws {

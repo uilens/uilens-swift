@@ -41,6 +41,7 @@ final class HostLink {
     private var revision = 0
     private var isStale = false
     private var lateCaptureAt: ContinuousClock.Instant?
+    private var recovery: Task<Void, Never>?
 
     /// The host refuses changes while it measures, and a capture would spoil what it measures.
     var isPaused = false {
@@ -60,6 +61,7 @@ final class HostLink {
 
     func stop() {
         task?.cancel()
+        recovery?.cancel()
         waker.finish()
     }
 
@@ -100,9 +102,21 @@ final class HostLink {
                 default:
                     // Not repeated until something changes, or a broken story would keep both sides busy.
                     sent = next
+                    if error.code == .timedOut { waitForRecovery() }
                     onProblem(error.code == .timedOut ? "The preview host does not answer; a story may be blocking its main thread." : error.message)
                 }
             }
+        }
+    }
+
+    /// The host answers a ping as soon as the story gives the main thread back. It has done by then
+    /// what it was asked before, so only the picture is missing.
+    private func waitForRecovery() {
+        guard recovery == nil else { return }
+        recovery = Task { [weak self, channel] in
+            let answer = try? await channel.request(.ping, timeout: .seconds(3600))
+            self?.recovery = nil
+            if answer != nil { self?.storyMayHaveChanged() }
         }
     }
 
