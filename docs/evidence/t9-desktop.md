@@ -21,13 +21,20 @@ Not in the table: the time until the new pixels are on the screen after an edit.
 
 `scripts/e2e-desktop.sh --require-all` passed all 14 stages on this ZIP: unpack, launch without compiling, connect, build, open, edit, failed build, killed host, profile, tests, faulty hosts, release isolation, quit, removal. `scripts/check-sdk.sh` built the bundled SDK with the network blocked and empty caches.
 
-What is compiled after an edit: the changed component module, what depends on it in the preview package and the link of the host. The script checks that the project's own `.build` does not appear and that the SDK is not written again.
+## What an edit compiles
+
+Object files written by `uilens build` after one component file changed, on the same ZIP:
+
+| Project | First build | After the edit |
+| --- | --- | --- |
+| `Samples/CleanPackage` | 55 objects | `PriceTag.o` and the merged `CleanKit.o`, then the link of the host |
+| `Samples/XcodeApp` | 54 objects of `StudioKit`, `StudioKitPreview` and the SDK; none of the application target `Studio` | `LevelView.o`, then the link of the host |
 
 ## By hand
 
-In the packaged application, driven through its window:
+In packaged applications of the same day, driven through their window; the ZIP above has a **Close** button in the connect window and quits while that window is open, which earlier ones did not:
 
-- An unconnected package folder opened from Finder's `open`: the connect window with the diff, **Add UILens**, **Build Preview Host**, **Open**, and the sample story was live.
+- An unconnected package folder opened with `open -a UILens.app <folder>`: the connect window with the diff, **Add UILens**, **Build Preview Host**, **Open**, and the sample story was live.
 - `Samples/DesignSystem`: 18 SwiftUI and AppKit stories, live args, a profile of 3 + 20 iterations in the host's own process, comparison with a baseline, a host killed in the middle of a run. The desktop stayed, said why the run ended and kept the args.
 - `Samples/XcodeApp`: `uilens init` and `uilens test` from the packaged command.
 - iOS Simulator (iPhone Duo, iOS 27.1): the framework previewed there, a live arg, a tap on the button in the Simulator that arrived under Actions, `uilens test`, and profiles of mounting and of a declared interaction.
