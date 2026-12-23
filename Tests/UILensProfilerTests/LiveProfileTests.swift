@@ -41,7 +41,7 @@ final class LiveProfileTests {
         #if os(macOS)
         let harness = Process(), output = Pipe()
         harness.executableURL = Bundle(for: LiveProfileTests.self).bundleURL.deletingLastPathComponent().appending(path: "UILensProfilerHarness")
-        harness.arguments = ["profile", "fixtures/\(story)", argument, "\(iterations)", "0"]
+        harness.arguments = ["profile", "fixtures/\(story)", argument, "\(iterations)", "1"]
         harness.standardOutput = output
         harness.standardError = FileHandle.nullDevice
         try harness.run()
@@ -54,7 +54,7 @@ final class LiveProfileTests {
         }
         return report
         #else
-        return try await run(story, scenario, warmup: 0, iterations: iterations)
+        return try await run(story, scenario, iterations: iterations)
         #endif
     }
 
@@ -94,11 +94,11 @@ final class LiveProfileTests {
     }
 
     @Test(arguments: [("swift-ui--slow-interaction", "block"), ("\(native)--fast", "block")]) func slowInteraction(story: String, name: String) async throws {
-        let report = try await run(story, .interaction(name: name), warmup: 0, iterations: 2)
+        let report = try await run(story, .interaction(name: name), iterations: 2)
         #expect(report.outcome == .completed)
         for id in [MetricId.updateHandler, .updateLayout, .updateCommit, .mainLongestTurn] { #expect(report[id].measured.count == 2 && report[id].measured.allSatisfy { $0 >= 200 }, "\(id)") }
         #expect(report[.processCPU].measured.allSatisfy { $0 >= 100 })
-        #expect(report.spans.filter { $0.durationMillis >= 200 }.count == 2)
+        #expect(report.spans.filter { $0.durationMillis >= 200 }.count == 3, "one per iteration, warm-up included")
     }
 
     @Test func argChangeEvaluatesTheBody() async throws {
@@ -135,7 +135,7 @@ final class LiveProfileTests {
     }
 
     @Test func repeatedMountsLeaveNothingBehind() async throws {
-        let report = try await run("\(native)--fast", warmup: 0, iterations: 60)
+        let report = try await run("\(native)--fast", iterations: 60)
         expectMountOrder(report, iterations: 60)
         #expect(surface.container.subviews.isEmpty)
     }

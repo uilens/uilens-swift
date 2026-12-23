@@ -93,9 +93,7 @@ final class ProfileRun {
         let total = request.warmup + request.iterations
         for iteration in 0..<total {
             try checkpoint()
-            guard recorder.count < ProfileReport.maxSamples else {
-                throw Stop(outcome: .failed, problem: "Stopped after \(iteration) of \(total) iterations: a report holds \(ProfileReport.maxSamples) samples. Run fewer or shorter iterations")
-            }
+            guard recorder.count < ProfileReport.maxSamples else { throw full(after: iteration) }
             await alignToDisplay()
             recorder.beginIteration(iteration, temperature: iteration == 0 && isCold ? .cold : .warm, warmup: iteration < request.warmup)
             (longestTurn, busy, stalls, peak) = (0, 0, 0, 0)
@@ -112,6 +110,10 @@ final class ProfileRun {
                 progress(iteration + 1, total)
             }
         }
+    }
+
+    private func full(after iteration: Int) -> Stop {
+        Stop(outcome: .failed, problem: "Stopped after \(iteration) of \(request.warmup + request.iterations) iterations: a report holds \(ProfileReport.maxSamples) samples. Run fewer or shorter iterations")
     }
 
     /// Every iteration starts in the same phase of the display. It takes one cause of chance out of
@@ -213,15 +215,21 @@ final class ProfileRun {
             try checkpoint()
             Metric.frames.forEach { recorder.missing($0.id, Self.noRefresh) }
         } else {
-            addFrames(system.refreshes)
+            try addFrames(system.refreshes)
         }
         if case .observe = request.scenario {
             recorder.missing(.bodyEvaluations, .unavailable("Counted in mount, arg-change and interaction runs"))
         }
     }
 
-    private func addFrames(_ refreshes: [Refresh]) {
+    private func addFrames(_ refreshes: [Refresh]) throws {
         guard let first = refreshes.first, let last = refreshes.last, refreshes.count > 1 else { return }
+        // One long iteration can fill a report by itself.
+        let room = ProfileReport.maxSamples - recorder.count
+        guard refreshes.count <= room else {
+            for (previous, next) in zip(refreshes, refreshes.dropFirst()).prefix(max(room, 0)) { recorder.add(.frameInterval, (next.shown - previous.shown) * 1000) }
+            throw full(after: recorder.iteration)
+        }
         var dropped = 0.0, hitch = 0.0
         for (previous, next) in zip(refreshes, refreshes.dropFirst()) {
             recorder.add(.frameInterval, (next.shown - previous.shown) * 1000)

@@ -18,7 +18,11 @@ extension ProfilerTests {
 struct ProfileRunTests {
     let system = ScriptedSystem()
     let surface: ScriptedSurface
-    init() { surface = ScriptedSurface(system) }
+    init() throws {
+        surface = ScriptedSurface(system)
+        // Tests without a warm-up count their first iteration too, whichever test runs first.
+        for story in ["plain", "interactive"] { StoryProfiler.noteShown(try StoryId("scripted--\(story)")) }
+    }
 
     func request(_ story: String = "plain", _ scenario: ProfileScenario = .mount, warmup: Int = 1, iterations: Int = 3, timeoutMillis: Int = 60_000) throws -> ProfileRequest {
         ProfileRequest(selection: Selection(story: try StoryId("scripted--\(story)")), scenario: scenario, warmup: warmup, iterations: iterations, timeoutMillis: timeoutMillis)
@@ -238,6 +242,15 @@ struct ProfileRunTests {
         #expect(report.problem?.contains("a report holds 120000 samples") == true)
         let samples = report.series.map(\.samples.count).reduce(0, +)
         #expect(samples >= ProfileReport.maxSamples && samples < ProfileReport.maxSamples + 100)
+        _ = try WireFormat.encode(Envelope(id: 1, message: .profileEvent(.finished(report))))
+    }
+
+    /// Its frames alone are more than a report holds.
+    @Test func oneLongObservationKeepsWhatFits() async throws {
+        let report = try await run(request("plain", .observe(durationMillis: 1_000_000), warmup: 0, iterations: 1, timeoutMillis: 3_600_000))
+        #expect(report.outcome == .failed)
+        #expect(report.problem?.contains("a report holds 120000 samples") == true)
+        #expect(report[.frameInterval].samples.count == ProfileReport.maxSamples)
         _ = try WireFormat.encode(Envelope(id: 1, message: .profileEvent(.finished(report))))
     }
 
