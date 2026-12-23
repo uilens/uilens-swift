@@ -44,7 +44,7 @@ Leave Gatekeeper on, and do not remove the quarantine mark by hand: the approval
 
 ## Connect a project
 
-Run in the root of your project:
+Choose **New Project…** in UILens and pick its folder, drop the folder on that window, or run in the root of your project:
 
 ```bash
 uilens init
@@ -54,7 +54,7 @@ uilens init
 uilens open
 ```
 
-`init` shows what it will add and asks first. It writes `uilens.json`, the development-only `UILensPreview` directory and the ignored `.uilens` directory. Your components do not depend on any of them. `open` builds the preview host, not your application, and shows its stories in the desktop.
+Both show what they will add and ask first. They write `uilens.json`, the development-only `UILensPreview` directory and the ignored `.uilens` directory. Your components do not depend on any of them. `open` builds the preview host, not your application, and shows its stories in the desktop.
 
 ## Remove
 
@@ -83,5 +83,9 @@ rm -rf ~/Library/*/io.github.uilens.desktop* ~/Library/Preferences/dev.uilens.pr
 - Not notarized, so the first start of every version needs your approval.
 - No automatic updates: download the next version yourself.
 - The interactive preview is a window of the preview host, not a part of the desktop's window.
-- A preview host built for iOS runs in the Simulator, not on a device.
+- A preview host built for iOS runs in the Simulator, not on a device. You touch its story there; the desktop shows a still image.
+- Views in an application target cannot be previewed; they have to be in a framework or a package.
+- Profiling numbers from the Simulator say nothing about a device, and no metric is a GPU time; see [Profiling](profiling.md#reading-the-numbers).
+- Checked on macOS 27 and the iOS 27.1 Simulator only. iPadOS was checked on the unfolded iPhone Duo, not on an iPad.
+- Projects connected with this version may have to be connected again with a later alpha.
 - Another process of the same macOS user is not kept away from the preview host; see [Transport](architecture.md#transport).

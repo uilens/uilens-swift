@@ -34,4 +34,9 @@ Legend: **KMP done** = implemented in KMP today; **KMP planned** = only in a KMP
 | Storyboard via `NSStoryboard` / `UIStoryboard` | Swift-native | — | Loader done, fixtures in T3 | `AppKitControllerContent(storyboard:)` |
 | UIKit host, iOS/iPadOS catalog | Swift-native | — | Host written (T1), app and simulator proof in T3 | `UIKitHost.swift` |
 | Apple index (`apple-index.json`) | Swift-native | — | Done (T1) | `AppleIndex` |
+| Prebuilt desktop beside the project's build | KMP differs: Gradle runs its desktop on the project's JVM | `uilens-desktop/build.gradle.kts` | Done (T9.1), macOS arm64 alpha candidate, not published | `Sources/UILensApp`, `scripts/e2e-desktop.sh`, `docs/evidence/t9-desktop.md` |
+| Desktop–host protocol | — | — | Done (T9.1): 1.0 over a Unix socket; foreign versions, malformed catalogs and oversized messages refused | `Sources/UILens{Protocol,Transport}`, `scripts/faulty-host.py` |
+| Connecting a project | KMP done (Gradle plugin) | `uilens-gradle-plugin/` | Done (T9.2): `uilens init`, `open`, `build`, `test`, `doctor` and the same in a window, SwiftPM and Xcode | `Sources/UILensProject`, `docs/onboarding.md` |
+| Interactive preview in the canvas | KMP done (same process) | `Canvas.kt` | Not possible with public API across processes: a window of the host over a labelled still | `docs/architecture.md` |
+| Profiling of a story | — | — | Done (T10): macOS and iOS Simulator; no GPU times, no device | `Sources/UILens{Profiler,Profile}`, `docs/evidence/t10-profiler-overhead.md` |
 | Android XML | — | — | Out | — |

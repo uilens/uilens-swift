@@ -125,7 +125,7 @@ When a run fails or the host stops, the report before it stays on screen, marked
 
 Keep a run as the baseline, or open a saved JSON report. For every metric UILens shows both medians, the difference and the difference in percent (none when the baseline is 0).
 
-A change is **beyond the spread** when |median₂ − median₁| is larger than the IQR of the first run *and* larger than that of the second. Otherwise it is within the spread. Below 5 measured samples in either run there is no verdict. This is a rule of thumb for noise, not a significance test: repeat both runs before you act on it.
+A change is **beyond the spread** when |median₂ − median₁| is larger than the IQR of the first run *and* larger than that of the second. Otherwise it is within the spread. Below 5 measured samples in either run there is no verdict. This is a rule of thumb for noise, not a significance test: repeat both runs before you act on it, and between sessions trust `main.busy` and `process.cpu` more than the times with a refresh in them.
 
 Two series are compared only when metric, unit and definition are the same. UILens warns when the runs differ in story, args, environment, scenario, warm-up, target, platform, OS version, device, configuration, UILens version, protocol or toolchain, when a toolchain was not recorded, and when a run did not complete. A different commit is not a warning: that is what a comparison is for.
 
@@ -137,7 +137,7 @@ A budget file limits one statistic of one metric for a story or for a title grou
 {
   "schemaVersion": 1,
   "budgets": [
-    { "story": "design-system/card--default", "metric": "mount.commit", "statistic": "p95", "limit": 16 },
+    { "story": "design-system/card--default", "metric": "main.busy", "statistic": "p50", "limit": 12 },
     { "title": "Design System", "metric": "process.footprint", "statistic": "max", "limit": 104857600 }
   ]
 }
@@ -148,7 +148,7 @@ A budget file limits one statistic of one metric for a story or for a title grou
 - `limit` is in the unit of the metric: milliseconds, bytes, count, percent or frames per second. It is a ceiling, and a floor for frames per second.
 - A budget whose metric was not measured is not met.
 
-Wall-clock limits depend on the machine. Use them on one machine that you know, not as a general CI gate.
+Times from `mount.layout` on contain waiting for a display refresh, so limit `main.busy` or `process.cpu` instead ([why](#reading-the-numbers)). Every limit still depends on the machine. Use them on one machine that you know, not as a general CI gate.
 
 ## Command line
 

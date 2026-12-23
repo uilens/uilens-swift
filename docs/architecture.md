@@ -86,7 +86,7 @@ The interactive preview is a real window of the host process. The canvas of the 
 
 ## Projects and hosts in the desktop
 
-Each project has one session with its own host, socket, build, watcher and state. A project is built when it is first shown and stays connected until it is removed or the desktop quits. Opening a folder that is already open brings it to the front.
+Each project has one session with its own host, socket, build, watcher and state. A project is built when it is first shown and stays connected until it is removed or the desktop quits. Opening a folder that is already open brings it to the front. A folder without `uilens.json` opens the connect window for it.
 
 | Path in `~/Library/Application Support/UILens` | Content |
 | --- | --- |
