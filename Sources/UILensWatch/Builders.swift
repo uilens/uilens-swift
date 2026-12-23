@@ -11,43 +11,73 @@ public protocol HostBuilder: Sendable {
 public struct SwiftPMBuilder: HostBuilder {
     public let package: URL
     public let product: String
+    /// More `swift build` options, such as a configuration or a scratch directory of its own.
+    public var options: [String] = []
 
     public init(package: URL, product: String) { (self.package, self.product) = (package, product) }
 
     public var summary: String { "swift build --product \(product) (\(package.lastPathComponent))" }
+    public var command: [String] { ["swift", "build", "--package-path", package.path, "--product", product] + options }
 
-    public func build() async -> CommandResult {
-        await Command.run(["swift", "build", "--package-path", package.path, "--product", product])
-    }
+    public func build() async -> CommandResult { await build(onLine: nil) }
+    public func build(onLine: (@Sendable (String) -> Void)?) async -> CommandResult { await Command.run(command, onLine: onLine) }
 
     public func executable() async throws -> URL {
-        let result = await Command.run(["swift", "build", "--package-path", package.path, "--show-bin-path"])
+        let result = await Command.run(["swift", "build", "--package-path", package.path] + options + ["--show-bin-path"])
         guard result.succeeded, let line = result.output.split(separator: "\n").last else { throw WatchError("Cannot find the build directory of \(package.path)") }
         return URL(fileURLWithPath: String(line)).appendingPathComponent(product)
     }
 }
 
-/// `xcodebuild build` of an app scheme for one simulator.
+/// Where an Xcode scheme is built and tested.
+public enum XcodeDestination: Hashable, Sendable {
+    case mac
+    case simulator(udid: String)
+
+    public var argument: String {
+        switch self {
+        case .mac: "platform=macOS"
+        case .simulator(let udid): "platform=iOS Simulator,id=\(udid)"
+        }
+    }
+}
+
+/// The `xcodebuild` option that opens a container.
+public func xcodeContainerArguments(_ container: URL) -> [String] {
+    [container.pathExtension == "xcworkspace" ? "-workspace" : "-project", container.path]
+}
+
+/// `xcodebuild build` of an app scheme for one simulator or this Mac.
 public struct XcodeBuilder: HostBuilder {
     public let project: URL
     public let scheme: String
-    public let simulator: String
+    public let destination: XcodeDestination
     public let derivedData: URL
+    public var configuration = "Debug"
+    /// More `xcodebuild` options.
+    public var options: [String] = []
 
     public init(project: URL, scheme: String, simulator: String, derivedData: URL) {
-        (self.project, self.scheme, self.simulator, self.derivedData) = (project, scheme, simulator, derivedData)
+        self.init(project: project, scheme: scheme, destination: .simulator(udid: simulator), derivedData: derivedData)
+    }
+    public init(project: URL, scheme: String, destination: XcodeDestination, derivedData: URL) {
+        (self.project, self.scheme, self.destination, self.derivedData) = (project, scheme, destination, derivedData)
     }
 
     public var summary: String { "xcodebuild -scheme \(scheme) (\(project.lastPathComponent))" }
 
-    public func build() async -> CommandResult {
-        await Command.run(["xcodebuild", "-project", project.path, "-scheme", scheme, "-destination", "platform=iOS Simulator,id=\(simulator)",
-                           "-derivedDataPath", derivedData.path, "build"])
+    public var command: [String] {
+        ["xcodebuild"] + xcodeContainerArguments(project) + ["-scheme", scheme, "-configuration", configuration, "-destination", destination.argument,
+                                                              "-derivedDataPath", derivedData.path] + options + ["build"]
     }
+
+    public func build() async -> CommandResult { await build(onLine: nil) }
+    public func build(onLine: (@Sendable (String) -> Void)?) async -> CommandResult { await Command.run(command, onLine: onLine) }
 
     /// The built app; xcodebuild names it after the target, which xcodegen sets to the scheme name.
     public func app(named name: String? = nil) -> URL {
-        derivedData.appendingPathComponent("Build/Products/Debug-iphonesimulator/\(name ?? scheme).app")
+        let suffix = if case .simulator = destination { "-iphonesimulator" } else { "" }
+        return derivedData.appendingPathComponent("Build/Products/\(configuration)\(suffix)/\(name ?? scheme).app")
     }
 }
 
