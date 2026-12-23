@@ -1,4 +1,4 @@
-# Generated from ci/workflow.cue by scripts/gen-ci.sh. Do not edit.
+# Generated from ci/*.cue by scripts/gen-ci.sh. Do not edit.
 name: CI
 "on":
   push:
@@ -17,8 +17,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
-      - name: Workflow matches ci/workflow.cue
-        run: scripts/gen-ci.sh && test -z "$(git status --porcelain .github/workflows/ci.yml)"
+      - name: Workflows match ci/*.cue
+        run: scripts/gen-ci.sh && test -z "$(git status --porcelain .github/workflows)"
   macos:
     runs-on: macos-latest
     timeout-minutes: 30
@@ -29,6 +29,8 @@ jobs:
         run: swift test
       - name: Sample stories and snapshot tests
         run: swift run uilens test --package Samples/DesignSystem/Stories
+      - name: Generate the Xcode sample
+        run: mise exec -- xcodegen generate --spec Samples/XcodeApp/project.yml
       - name: Release build carries no UILens code
         run: scripts/check-release-isolation.sh
       - name: Hot reload end to end
@@ -40,6 +42,17 @@ jobs:
           name: macos-snapshots
           path: .uilens/artifacts
           if-no-files-found: ignore
+  desktop:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Package UILens.app
+        run: scripts/package-app.sh
+      - name: The bundled SDK builds without a network
+        run: scripts/check-sdk.sh .build/package/UILens.app/Contents/Resources/SDK
+      - name: Packaged desktop end to end
+        run: scripts/e2e-desktop.sh
   ios:
     runs-on: macos-latest
     timeout-minutes: 45
