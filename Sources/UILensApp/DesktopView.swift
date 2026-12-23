@@ -93,7 +93,7 @@ struct Simulator: Identifiable, Hashable {
         let listed = await Command.run(["xcrun", "simctl", "list", "devices", "available", "--json"])
         // Warnings of the tool come before the JSON.
         guard listed.succeeded, let start = listed.output.firstIndex(of: "{"), let list = try? JSONDecoder().decode(List.self, from: Data(listed.output[start...].utf8)) else { return [] }
-        return list.devices.filter { $0.key.contains("iOS") }.flatMap { runtime, devices in
+        return list.devices.filter { $0.key.contains("iOS") }.flatMap { runtime, devices -> [Simulator] in
             let version = runtime.split(separator: ".").last.map { $0.replacingOccurrences(of: "iOS-", with: "").replacingOccurrences(of: "-", with: ".") } ?? runtime
             return devices.map { Simulator(udid: $0.udid, title: "\($0.name) (iOS \(version))") }
         }
