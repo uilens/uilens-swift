@@ -87,7 +87,7 @@ workflows: ci: {
 		desktop: _job & {
 			steps: [_checkout, _package, _offlineSDK, {
 				name: "Packaged desktop end to end"
-				run:  "scripts/e2e-desktop.sh"
+				run:  "scripts/e2e-desktop.sh --require-all"
 			}]
 		}
 

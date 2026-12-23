@@ -250,8 +250,12 @@ pass "no process and no socket left"
 
 stage "Disconnect and uninstall"
 # The same steps as in docs/install.md.
-git -C "$project" checkout -q -- .
-rm -rf "$project/uilens.json" "$project/UILensPreview" "$project/.uilens" "$project/.build"
+if [ -n "$connected" ]; then
+  uilens 60 init --remove --yes
+  [ "$status" = 0 ] || fail "init --remove: exit status $status"
+fi
+# The stage that edits a component changed it for good.
+git -C "$project" checkout -q -- "$component"
 [ -z "$(changes)" ] || fail "the project still differs: $(changes)"
 rm -rf "$app" "$state" "$work/home/Library/Caches/UILens" "$work/home/Library/Application Support/UILens"
 left="$(new_traces)"
