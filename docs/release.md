@@ -27,7 +27,7 @@ scripts/check-sdk.sh .build/package/UILens.app/Contents/Resources/SDK
 scripts/e2e-desktop.sh --require-all
 ```
 
-The first builds the SDK with the network blocked and empty caches. The second unpacks the ZIP into a temporary directory and goes through launch, `init`, `build`, `open`, an edit, a broken source, a killed host, `profile`, `test`, release isolation, quit and removal. Without `--require-all` it reports a stage that a build cannot do yet as NOT RUN and succeeds.
+The first builds the SDK with the network blocked and empty caches. The second unpacks the ZIP into a temporary directory and goes through launch, `init`, `build`, `open`, an edit, a broken source, a killed host, `profile`, `test`, hosts that break the protocol, release isolation, quit and removal. Without `--require-all` it reports a stage that a build cannot do yet as NOT RUN and succeeds.
 
 The **Alpha candidate** workflow does all of this on a hosted runner, for a version tag or by hand, and keeps the ZIP and the checksum as the artifact `UILens-candidate`. Its token can only read.
 

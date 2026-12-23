@@ -31,8 +31,8 @@ Legend: **KMP done** = implemented in KMP today; **KMP planned** = only in a KMP
 | SwiftUI host | — | — | Done (T1) | `SwiftUIHost.swift` |
 | AppKit `NSView` / `NSViewController` host | Swift-native | — | Done (T1) | `AppKitHost.swift`, sample tests |
 | XIB via `NSNib` | Swift-native | — | Done (T1, sample `NoticeView.xib`) | `AppKitViewContent(nib:)` |
-| Storyboard via `NSStoryboard` / `UIStoryboard` | Swift-native | — | Loader done, fixtures in T3 | `AppKitControllerContent(storyboard:)` |
-| UIKit host, iOS/iPadOS catalog | Swift-native | — | Host written (T1), app and simulator proof in T3 | `UIKitHost.swift` |
+| Storyboard via `NSStoryboard` / `UIStoryboard` | Swift-native | — | Done (T3), macOS and iOS fixtures | `AppKitControllerContent(storyboard:)`, `docs/evidence/t3-appkit-storyboard.png`, `docs/evidence/t3-ios-storyboard-iphone.png` |
+| UIKit host, iOS/iPadOS catalog | Swift-native | — | Done (T3), checked in the iOS Simulator only; a wide layout on the unfolded iPhone Duo, no iPad | `UIKitHost.swift`, `Sources/UILensMobile`, `docs/evidence/t3-ios-*.png` |
 | Apple index (`apple-index.json`) | Swift-native | — | Done (T1) | `AppleIndex` |
 | Prebuilt desktop beside the project's build | KMP differs: Gradle runs its desktop on the project's JVM | `uilens-desktop/build.gradle.kts` | Done (T9.1), macOS arm64 alpha candidate, not published | `Sources/UILensApp`, `scripts/e2e-desktop.sh`, `docs/evidence/t9-desktop.md` |
 | Desktop–host protocol | — | — | Done (T9.1): 1.0 over a Unix socket; foreign versions, malformed catalogs and oversized messages refused | `Sources/UILens{Protocol,Transport}`, `scripts/faulty-host.py` |
