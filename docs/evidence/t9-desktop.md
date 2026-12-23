@@ -37,7 +37,7 @@ In packaged applications of the same day, driven through their window; the ZIP a
 - An unconnected package folder opened with `open -a UILens.app <folder>`: the connect window with the diff, **Add UILens**, **Build Preview Host**, **Open**, and the sample story was live.
 - `Samples/DesignSystem`: 18 SwiftUI and AppKit stories, live args, a profile of 3 + 20 iterations in the host's own process, comparison with a baseline, a host killed in the middle of a run. The desktop stayed, said why the run ended and kept the args.
 - `Samples/XcodeApp`: `uilens init` and `uilens test` from the packaged command.
-- iOS Simulator (iPhone Duo, iOS 27.1): the framework previewed there, a live arg, a tap on the button in the Simulator that arrived under Actions, `uilens test`, and profiles of mounting and of a declared interaction.
+- iOS Simulator (iPhone Duo, iOS 27.1): the framework previewed there, a live arg, a tap on the button in the Simulator that arrived under Actions, `uilens test`, a completed profile of mounting (23 of 23), and a profile of a declared interaction, watched while it ran and its calls arrived under Actions.
 
 ## Not checked
 
