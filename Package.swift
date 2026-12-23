@@ -79,7 +79,11 @@ let package = Package(
         .testTarget(name: "UILensProtocolTests", dependencies: ["UILensProtocol", "UILensCore"]),
         .testTarget(name: "UILensTransportTests", dependencies: ["UILensTransport", "UILensProtocol"]),
         .testTarget(name: "UILensProfileTests", dependencies: ["UILensProfile", "UILensProtocol", "UILensManager"]),
-        .testTarget(name: "UILensProfilerTests", dependencies: ["UILensProfiler", "UILensProfile", "UILensRuntime"]),
+        .testTarget(name: "UILensProfilerTests", dependencies: ["UILensProfiler", "UILensProfile", "UILensRuntime", "UILensProfilerFixtures"]),
+        // Stories with a known cost and a window to show them in, for the profiler's tests and harness.
+        .target(name: "UILensProfilerFixtures", dependencies: ["UILensCore", "UILensProtocol", "UILensRuntime", "UILensProfiler"], path: "Tests/UILensProfilerFixtures"),
+        // `swift run UILensProfilerHarness`: profiles a fixture in a real application and prints the report.
+        .executableTarget(name: "UILensProfilerHarness", dependencies: ["UILensCore", "UILensProtocol", "UILensRuntime", "UILensProfiler", "UILensProfilerFixtures"], path: "Tests/UILensProfilerHarness"),
         .testTarget(name: "UILensProjectTests", dependencies: ["UILensProject"]),
     ]
 )
