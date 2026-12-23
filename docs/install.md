@@ -64,7 +64,7 @@ From a project, before you delete the application: this shows what `init` added,
 uilens init --remove
 ```
 
-From the Mac: quit UILens, delete `UILens.app` and the link if you made one, then its builds of preview hosts, its saved state and what macOS keeps for the application. The first command lists them, the others remove them. `dev.uilens.preview.*` holds the window positions of generated Xcode preview hosts. The host of a Swift package keeps its own in `~/Library/Preferences/<Name>Preview.plist`, such as `CleanKitPreview.plist`; delete that one by hand.
+From the Mac: quit UILens, delete `UILens.app` and the link if you made one, then its builds of preview hosts, its saved state and what macOS keeps for the application. The first command lists them, the others remove them. `dev.uilens.preview.*` holds the window positions of generated Xcode preview hosts. The host of a Swift package keeps its own in `~/Library/Preferences/<Name>Preview.plist`, such as `CleanKitPreview.plist`; delete that one by hand. Some versions of the Swift compiler also keep expanded macros in `swift-generated-sources` in the temporary directory, for every project they build; those files are not UILens's to delete.
 
 ```bash
 ls -d ~/Library/*/io.github.uilens.desktop* ~/Library/Preferences/dev.uilens.preview.* ~/Library/Caches/UILens ~/Library/Application\ Support/UILens
