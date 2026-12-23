@@ -7,6 +7,8 @@ public struct Distribution: Hashable, Sendable, Codable {
     public var p50: Double, p95: Double
     /// Sample standard deviation; nil below two samples.
     public var standardDeviation: Double?
+    /// p75 − p25, the spread that comparisons use: one outlier does not move it. Nil below two samples.
+    public var interquartileRange: Double?
 
     /// Nil without samples: an absent metric has no summary, not a zero one.
     public init?(_ values: [Double]) {
@@ -20,6 +22,7 @@ public struct Distribution: Hashable, Sendable, Codable {
         p95 = Self.percentile(95, ofSorted: sorted)
         standardDeviation = sorted.count < 2 ? nil
             : (sorted.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(sorted.count - 1)).squareRoot()
+        interquartileRange = sorted.count < 2 ? nil : Self.percentile(75, ofSorted: sorted) - Self.percentile(25, ofSorted: sorted)
     }
 
     /// Linear interpolation between closest ranks (the method of Excel's PERCENTILE.INC and NumPy's default).
