@@ -252,6 +252,13 @@ public protocol ProfilingClient: Sendable {
     /// Events until `finished`. Ending the iteration early cancels the run in the host. Throws
     /// ``WireFailure`` when the host refuses, crashes or disconnects.
     func profile(_ request: ProfileRequest) -> AsyncThrowingStream<ProfileEvent, any Error>
+    /// Asks the host to stop the running profile, which then still sends `finished` with what it
+    /// has measured. Without this a cancelled run would have no report.
+    func cancel() async
+}
+
+extension ProfilingClient {
+    public func cancel() async {}
 }
 
 public enum ProfilingReadiness: Hashable, Sendable {

@@ -13,8 +13,16 @@ public protocol HostChannel: Sendable {
     /// Sends and yields every answer up to the one that ends the exchange. Dropping the stream
     /// cancels in the host.
     func exchange(_ message: Message) -> AsyncThrowingStream<Message, any Error>
+    /// Sends `cancel` for every exchange that is still open and keeps their streams: each still
+    /// yields its own last answer. Dropping a stream would lose the partial profile report.
+    func cancelExchanges() async
     /// Asks the host to quit, then closes. Safe to call twice.
     func close() async
+}
+
+extension HostChannel {
+    /// A channel without it still ends: whoever cancels drops the stream after a grace period.
+    public func cancelExchanges() async {}
 }
 
 /// Profiles through a connected host.
@@ -26,6 +34,8 @@ public struct ChannelProfilingClient: ProfilingClient {
         channel.welcome.capabilities.contains(.profiling) ? .ready(channel.hello.process)
             : .unsupported("\(channel.hello.process.title) was built with UILens \(channel.hello.sdkVersion), which cannot profile")
     }
+
+    public func cancel() async { await channel.cancelExchanges() }
 
     public func profile(_ request: ProfileRequest) -> AsyncThrowingStream<ProfileEvent, any Error> {
         let answers = channel.exchange(.profile(request))

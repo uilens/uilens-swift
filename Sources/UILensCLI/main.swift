@@ -35,6 +35,9 @@ Test options:
   --events <file>     Also write every TestEvent as one JSON line.
   --artifacts <dir>   Expected, actual and diff images. Default: .uilens/artifacts
   --goldens <dir>     As above.
+
+  uilens profile --story <id> --output <report.json> [options]
+      Measures one story in the project's preview host; see uilens profile --help.
 """
 
 /// Flags that take no value.
