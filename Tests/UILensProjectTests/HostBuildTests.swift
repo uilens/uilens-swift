@@ -8,6 +8,23 @@ import UILensWatch
 @testable import UILensProject
 
 @Suite("Host builds") struct HostBuildTests {
+    @Test func cachedSDKMustStillBeCompatible() throws {
+        let sandbox = try Sandbox()
+        let sdk = try Fixture.sdk(in: sandbox)
+        try sdk.install(in: sandbox.url)
+        #expect(BundledSDK.installed(in: sandbox.url) == sdk.info)
+
+        let file = PreviewTemplate.sdkPath + "/sdk.json"
+        var invalid = sdk.info
+        invalid.protocol = "\(ProtocolVersion.current.major + 1).0"
+        try JSONEncoder().encode(invalid).write(to: sandbox.url.appendingPathComponent(file))
+        #expect(BundledSDK.installed(in: sandbox.url) == nil)
+        invalid = sdk.info
+        invalid.sha256 = "truncated"
+        try JSONEncoder().encode(invalid).write(to: sandbox.url.appendingPathComponent(file))
+        #expect(BundledSDK.installed(in: sandbox.url) == nil)
+    }
+
     @Test func theKeyCoversEveryInput() throws {
         let sandbox = try Sandbox()
         let builder = try Fixture.hosted(in: sandbox)
