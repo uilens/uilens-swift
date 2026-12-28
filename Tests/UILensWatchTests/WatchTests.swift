@@ -88,6 +88,11 @@ struct DiagnosticParserTests {
         #expect(errors[1].file.hasSuffix("Notice.xib") && errors[1].line == 7 && errors[1].column == 0)
     }
 
+    @Test func readsColoredOutput() {
+        let output = "\u{1B}[1m/work/Kit/A.swift:3:7: \u{1B}[0m\u{1B}[0;1;31merror: \u{1B}[0m\u{1B}[1mno such thing\u{1B}[0m\u{1B}[0m"
+        #expect(DiagnosticParser.errors(in: output) == [ReloadStatus.Diagnostic(file: "/work/Kit/A.swift", line: 3, column: 7, message: "no such thing")])
+    }
+
     @Test func readsTheNewBuildSystemFormat() {
         let output = """
         error: /tmp/uilens/Kit/Sources/DesignSystemKit/SwiftUI/DSCard.swift:34:13 expected initial value after '='
@@ -222,5 +227,25 @@ struct CommandTests {
             #expect(result.output.contains("out-\(i)") && result.output.contains("err-\(i)"))
         }
         #expect(results.count == 20)
+    }
+
+    // More commands than cores wait for a file that only another task creates: they must leave
+    // that task a thread to run on.
+    @Test(.timeLimit(.minutes(1))) func runningCommandsLeaveThreadsForOtherWork() async throws {
+        let go = FileManager.default.temporaryDirectory.appendingPathComponent("uilens-go-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: go) }
+        let count = ProcessInfo.processInfo.activeProcessorCount + 2
+        let (ready, isReady) = AsyncStream.makeStream(of: Void.self)
+        let script = "echo ready; i=0; while [ ! -e \"$0\" ]; do i=$((i+1)); [ $i -lt 200 ] || exit 1; sleep 0.1; done"
+        let statuses = await withTaskGroup(of: Int32.self) { group in
+            for _ in 0..<count {
+                group.addTask { await Command.run(["sh", "-c", script, go.path], onLine: { _ in isReady.yield() }).status }
+            }
+            var waiting = ready.makeAsyncIterator()
+            for _ in 0..<count { await waiting.next() }
+            FileManager.default.createFile(atPath: go.path, contents: nil)
+            return await group.reduce(into: []) { $0.append($1) }
+        }
+        #expect(statuses == Array(repeating: 0, count: count))
     }
 }

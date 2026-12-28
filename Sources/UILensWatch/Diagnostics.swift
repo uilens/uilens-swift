@@ -9,7 +9,13 @@ public enum DiagnosticParser {
     // SwiftPM's new build system: `error: /path/File.swift:12:5 message`.
     nonisolated(unsafe) private static let prefixed = /^error: (\/[^:\n]+):(\d+):(?:(\d+):?)? (.+)$/.anchorsMatchLineEndings()
 
+    /// Swift 6.4 colors compiler messages even when it writes to a pipe.
+    public static func plain(_ output: String) -> String {
+        output.contains("\u{1B}") ? output.replacing(/\u{1B}\[[0-9;]*[A-Za-z]/, with: "") : output
+    }
+
     public static func errors(in output: String) -> [ReloadStatus.Diagnostic] {
+        let output = plain(output)
         var seen = Set<String>()
         var result: [ReloadStatus.Diagnostic] = []
         let matches = output.matches(of: located).map { ($0.range, $0.1, $0.2, $0.3, $0.4) }
@@ -25,6 +31,7 @@ public enum DiagnosticParser {
 
     /// The tail of the log for failures without a located error (linker, missing scheme).
     public static func summary(of output: String, lines: Int = 12) -> String {
+        let output = plain(output)
         let relevant = output.split(separator: "\n", omittingEmptySubsequences: true)
             .filter { $0.contains("error") || $0.contains("Error") || $0.contains("failed") }
         let chosen = relevant.isEmpty ? Array(output.split(separator: "\n").suffix(lines)) : Array(relevant.suffix(lines))

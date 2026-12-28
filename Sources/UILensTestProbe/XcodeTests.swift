@@ -4,16 +4,16 @@ import UILensCore
 import UILensGoldens
 import UILensWatch
 
-/// The test action of an Xcode scheme on one simulator. Tests are found with `-enumerate-tests`,
+/// The test action of an Xcode scheme on one simulator or this Mac. Tests are found with `-enumerate-tests`,
 /// run with `-only-testing`, followed live through the console and settled from the result
 /// bundle. Snapshots the tests captured are compared with goldens here, on the Mac.
 public struct XcodeTests: TestSource {
     public let project: URL
     public let scheme: String
-    public let simulator: String
     public let derivedData: URL
     private let known = KnownTests()
-    private let device: TestDevice
+    /// Nil on the Mac.
+    private let device: TestDevice?
 
     public var name: String { "xcodebuild" }
 
@@ -21,14 +21,20 @@ public struct XcodeTests: TestSource {
     ///   itself. `xcodebuild test` reinstalls and relaunches the test host app, which would close
     ///   a catalog running on that simulator and move its data container.
     public init(project: URL, scheme: String, simulator: String, derivedData: URL, companion: Bool = false) {
-        (self.project, self.scheme, self.simulator, self.derivedData) = (project, scheme, simulator, derivedData)
+        (self.project, self.scheme, self.derivedData) = (project, scheme, derivedData)
         device = TestDevice(simulator: simulator, companion: companion)
     }
 
+    /// The tests of a macOS scheme.
+    public init(macProject project: URL, scheme: String, derivedData: URL) {
+        (self.project, self.scheme, self.derivedData) = (project, scheme, derivedData)
+        device = nil
+    }
+
     private func common() async throws -> [String] {
-        let udid = try await device.udid()
-        return ["xcodebuild", "-project", project.path, "-scheme", scheme, "-destination", "platform=iOS Simulator,id=\(udid)",
-                "-derivedDataPath", derivedData.path]
+        let destination: XcodeDestination = if let device { .simulator(udid: try await device.udid()) } else { .mac }
+        return ["xcodebuild"] + xcodeContainerArguments(project) + ["-scheme", scheme, "-destination", destination.argument,
+                                                                    "-derivedDataPath", derivedData.path]
     }
 
     public func discover() async throws -> [TestNode] {
@@ -94,7 +100,12 @@ public struct XcodeTests: TestSource {
         var arguments = ["xcrun"] + common + ["test", "-resultBundlePath", bundle.path]
         arguments += ids.map { "-only-testing:\($0.value)" }
         // TEST_RUNNER_ reaches the test process; the simulator shares the Mac's file system.
-        let environment = ["TEST_RUNNER_\(SnapshotSettings.capturesKey)": captures.path]
+        var environment = ["TEST_RUNNER_\(SnapshotSettings.capturesKey)": captures.path]
+        if device == nil {
+            // On the Mac the tests compare with goldens themselves, as under `swift test`.
+            environment["TEST_RUNNER_\(SnapshotSettings.artifactsKey)"] = options.artifacts.path
+            if options.record { environment["TEST_RUNNER_\(SnapshotSettings.recordKey)"] = "1" }
+        }
         let console = XcodeConsole(planned: planned)
         let result = await Command.run(arguments, environment: environment) { line in
             options.log?(line)
@@ -110,7 +121,11 @@ public struct XcodeTests: TestSource {
             settled = Self.apply(capture: capture, to: settled, goldens: options.goldens, artifacts: options.artifacts, record: options.record)
             results[capture.test] = settled
         }
-        for (id, settled) in results.sorted(by: { $0.key < $1.key }) { emit(.finished(id: id, result: settled)) }
+        for (id, settled) in results.sorted(by: { $0.key < $1.key }) {
+            var settled = settled
+            if device == nil { settled.artifacts += ArtifactFinder.artifacts(of: Self.processId(id), in: options.artifacts) }
+            emit(.finished(id: id, result: settled))
+        }
         if results.isEmpty, !result.succeeded {
             emit(.runFailed(message: "xcodebuild exited with \(result.status):\n\(DiagnosticParser.summary(of: result.output))"))
         }
@@ -124,6 +139,12 @@ public struct XcodeTests: TestSource {
         guard let first = parts.first, let dot = first.firstIndex(of: ".") else { return id }
         parts[0] = String(first[..<dot]) + "/" + String(first[first.index(after: dot)...])
         return TestId(parts.joined(separator: "/"))
+    }
+
+    /// The reverse of ``xcodeId(_:)``.
+    static func processId(_ id: TestId) -> TestId {
+        guard let slash = id.value.firstIndex(of: "/") else { return id }
+        return TestId(id.value.replacingCharacters(in: slash...slash, with: "."))
     }
 
     /// A capture can only make a test worse: a missing golden turns a pass into a skip, a
