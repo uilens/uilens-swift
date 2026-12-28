@@ -2,24 +2,26 @@
 import AppKit
 import SwiftUI
 import UILensCore
+import UILensProfiler
 import UILensProtocol
 import UILensRuntime
 
-/// The interactive preview window. It stays with the desktop's window without belonging to it:
+/// The story in its interactive window. The window stays with the desktop's without belonging to it:
 /// macOS has no public way to put a view of one process into a window of another.
-final class PreviewWindow: NSWindow {}
-
 @MainActor
 final class PreviewStage {
     static let capabilities: [Capability] = [.previewWindow]
 
     let storyView: NSView
     private let hosting = StoryHostingView(rootView: StageContent(instance: nil))
-    private let window: PreviewWindow
+    private let window: NSWindow
     private let canvas: CenteringView
     /// The desktop is this process's parent, as nothing else sets the variables it was started with.
     private let desktop = getppid()
     private var observer: (any NSObjectProtocol)?
+    private var isMeasuring = false
+    /// Whether the window stays when a measurement that needed it is over.
+    private var isWanted = false
 
     init(title: String) {
         storyView = hosting
@@ -27,11 +29,13 @@ final class PreviewStage {
         let scroll = NSScrollView()
         scroll.documentView = canvas
         (scroll.hasVerticalScroller, scroll.hasHorizontalScroller, scroll.autohidesScrollers) = (true, true, true)
-        window = PreviewWindow(contentRect: CGRect(x: 0, y: 0, width: 480, height: 360),
-                               styleMask: [.titled, .closable, .resizable, .utilityWindow], backing: .buffered, defer: false)
+        window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 480, height: 360),
+                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.title = "\(title) — Interactive Preview"
         window.isReleasedWhenClosed = false
         window.isRestorable = false
+        // A fade that is held back, such as behind the lock screen, would leave the window up.
+        window.animationBehavior = .none
         window.contentView = scroll
         observer = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.followDesktop() }
@@ -59,7 +63,11 @@ final class PreviewStage {
     // MARK: Window
 
     func place(_ placement: UILensProtocol.WindowPlacement) {
-        guard placement.visible else { window.orderOut(nil); return }
+        isWanted = placement.visible
+        guard placement.visible else {
+            if !isMeasuring { window.orderOut(nil) }
+            return
+        }
         let main = NSScreen.screens.first?.frame ?? .zero
         // Numbers from the wire: a window that is off every screen or without an area cannot be found again.
         let size = CGSize(width: min(max(placement.width, 160), 8192), height: min(max(placement.height, 120), 8192))
@@ -74,10 +82,28 @@ final class PreviewStage {
         followDesktop()
     }
 
+    /// The system draws no frames for a window that nobody can see, so there is nothing to measure
+    /// in it. Puts the window in front of everything, without taking the focus.
+    func beginMeasuring() async {
+        isWanted = window.isVisible
+        isMeasuring = true
+        if !isWanted { window.center() }
+        window.level = .floating
+        window.orderFrontRegardless()
+        // The window server tells a moment later. Behind the lock screen it never does, and then the
+        // report says that frames were not available.
+        for _ in 0..<50 where !window.occlusionState.contains(.visible) { try? await Task.sleep(for: .milliseconds(20)) }
+    }
+
+    func endMeasuring() {
+        isMeasuring = false
+        if isWanted { followDesktop() } else { window.orderOut(nil) }
+    }
+
     /// Above the desktop while the person works in it, so that using a control does not bury the
     /// preview. In any other app it is an ordinary window, right above the desktop's.
     private func followDesktop() {
-        guard window.isVisible, let front = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return }
+        guard !isMeasuring, window.isVisible, let front = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return }
         guard front != desktop, front != getpid() else { window.level = .floating; return }
         guard window.level != .normal else { return }
         window.level = .normal
@@ -117,7 +143,13 @@ final class PreviewStage {
 }
 
 /// Tells the canvas when the story wants another size, such as after a longer title.
-private final class StoryHostingView: NSHostingView<StageContent> {
+private final class StoryHostingView: NSHostingView<StageContent>, LayoutReporting {
+    var onLayout: (() -> Void)?
+    override func layout() {
+        super.layout()
+        onLayout?()
+    }
+
     override func invalidateIntrinsicContentSize() {
         super.invalidateIntrinsicContentSize()
         superview?.needsLayout = true

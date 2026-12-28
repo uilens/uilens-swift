@@ -32,15 +32,23 @@ struct BuildInputs: Hashable, Codable {
         }
         var watched: [URL] = []
         for path in project.config.watch { watched.append(try project.resolve(path)) }
-        let manifests = [project.root, host] + packages
-        dependencies = SourceTree.contentHash(manifests.flatMap { directory in
-            ["Package.swift", "Package.resolved"].map { directory.appendingPathComponent($0) }
-                + ProjectDetector.containers(in: directory).flatMap { [$0.appendingPathComponent("project.pbxproj"), $0.appendingPathComponent("contents.xcworkspacedata"),
-                                                                       $0.appendingPathComponent("project.xcworkspace/xcshareddata/swiftpm/Package.resolved")] }
-        })
+        dependencies = Self.dependencies([project.root, host] + packages)
         // The preview directory lies in the project; a package used by path may lie anywhere, and
         // nobody watches it, so it counts as a whole. Unlimited trees never match anything.
         sources = SourceTree.fingerprint(watched + [host] + packages) ?? UUID().uuidString
+    }
+
+    /// Everything in these directories that decides which packages a build uses, and their versions.
+    static func dependencies(_ directories: [URL]) -> String {
+        SourceTree.contentHash(directories.flatMap { directory in
+            ["Package.swift", "Package.resolved"].map { directory.appendingPathComponent($0) }
+                + ProjectDetector.containers(in: directory).flatMap { [$0.appendingPathComponent("project.pbxproj"), $0.appendingPathComponent("contents.xcworkspacedata"), resolvedFile(of: $0)] }
+        })
+    }
+
+    /// Where Xcode keeps the versions of a project's or a workspace's packages.
+    static func resolvedFile(of container: URL) -> URL {
+        (container.pathExtension == "xcworkspace" ? container : container.appendingPathComponent("project.xcworkspace")).appendingPathComponent("xcshareddata/swiftpm/Package.resolved")
     }
 
     /// What to tell a person who wonders why it builds.
@@ -48,6 +56,30 @@ struct BuildInputs: Hashable, Codable {
         let pairs: [(String, KeyPath<BuildInputs, String>)] = [("the host target", \.target), ("the configuration", \.configuration), ("the toolchain", \.toolchain), ("the protocol", \.protocolVersion),
                                                                ("the UILens SDK", \.sdk), ("dependencies", \.dependencies), ("sources", \.sources)]
         return pairs.filter { self[keyPath: $0.1] != other[keyPath: $0.1] }.map(\.0)
+    }
+}
+
+/// The packages of a host as they were when they were last read, and which of them the person allowed
+/// to download. SwiftPM and Xcode fetch a newly pinned version without asking, even when they may not
+/// choose versions, so whether a build needs permission has to be known before it starts.
+struct PackageRecord: Codable {
+    /// Directories a host is built from: packages used by path, and projects outside the project.
+    var local: [URL]
+    var remote: [String]
+    /// The manifests all of this was read from; see ``BuildInputs/dependencies(_:)``.
+    var manifests: String
+    /// The remote packages and their versions.
+    var pins: String
+
+    static func pins(_ remote: [String], resolved: URL) -> String { SourceTree.contentHash([resolved]) + " " + remote.joined(separator: " ") }
+
+    static func load(_ file: URL) -> PackageRecord? { (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Self.self, from: $0) } }
+
+    func save(_ file: URL) throws(ProjectError) {
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(self).write(to: file, options: .atomic)
+        } catch { throw ProjectError("Cannot write \(file.path): \(error.localizedDescription)") }
     }
 }
 

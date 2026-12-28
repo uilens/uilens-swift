@@ -41,9 +41,9 @@ final class ChildHost: ChannelPeer, @unchecked Sendable {
         case .simulatorApp(let url, let bundleId, let device):
             // Refused here because simctl would read them as options.
             guard !bundleId.hasPrefix("-"), !device.hasPrefix("-") else { throw WireFailure(.internalError, "\"\(bundleId)\" on \"\(device)\" is not an app on a simulator") }
-            let install = try ChildHost(simctl, arguments: ["simctl", "install", device, url.path], variables: [:])
-            let story = await install.ended()
-            guard install.process.terminationStatus == 0 else { throw WireFailure(.internalError, "Cannot install the preview host on the simulator: \(story)") }
+            // Copying a large app to a busy simulator takes a while.
+            let install = try await finish(["simctl", "install", device, url.path], within: .seconds(120))
+            guard install.status == 0 else { throw WireFailure(.internalError, "Cannot install the preview host on the simulator: \(install.story)\nIf the simulator is off, start it (xcrun simctl boot \(device)) and build again.") }
             // simctl hands variables with this prefix to the app, without it.
             let forwarded = Dictionary(uniqueKeysWithValues: variables.map { ("SIMCTL_CHILD_\($0.key)", $0.value) })
             return try ChildHost(simctl, arguments: ["simctl", "launch", "--console", "--terminate-running-process", device, bundleId],
@@ -52,6 +52,21 @@ final class ChildHost: ChannelPeer, @unchecked Sendable {
     }
 
     private static let simctl = URL(fileURLWithPath: "/usr/bin/xcrun")
+
+    /// Runs a command that ends by itself, and stops it when it does not or when the task is cancelled.
+    static func finish(_ arguments: [String], of tool: URL = simctl, within limit: Duration) async throws(WireFailure) -> (status: Int32, story: String) {
+        let child = try ChildHost(tool, arguments: arguments, variables: [:]), deadline = ContinuousClock.now + limit
+        let late = Task { try await Task.sleep(until: deadline); await child.stop() }
+        defer { late.cancel() }
+        let story = await child.ended()
+        // Asking a running process for its exit status raises an exception that Swift cannot catch.
+        guard !child.process.isRunning else {
+            await child.stop()
+            throw WireFailure(.cancelled, "\(arguments.prefix(2).joined(separator: " ")) was cancelled")
+        }
+        guard .now < deadline else { throw WireFailure(.timedOut, "\(arguments.prefix(2).joined(separator: " ")) did not end within \(limit.components.seconds) s") }
+        return (child.process.terminationStatus, story)
+    }
 
     private init(_ executable: URL, arguments: [String], variables: [String: String], terminateApp: [String]? = nil) throws(WireFailure) {
         self.terminateApp = terminateApp
@@ -112,7 +127,7 @@ final class ChildHost: ChannelPeer, @unchecked Sendable {
     /// and another before it is killed.
     private func terminate() async {
         if await quits(within: .milliseconds(500)) { return }
-        if let terminateApp, let quit = try? ChildHost(Self.simctl, arguments: terminateApp, variables: [:]) { _ = await quit.ended() }
+        if let terminateApp { _ = try? await Self.finish(terminateApp, within: .seconds(10)) }
         process.terminate()
         if await quits(within: .seconds(2)) { return }
         kill(process.processIdentifier, SIGKILL)

@@ -2,7 +2,7 @@
 status: in progress
 priority: P0
 complexity: 5
-readiness: 0%
+readiness: 95%
 agent: Claude Code / claude-opus-5-6
 ---
 

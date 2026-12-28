@@ -15,7 +15,7 @@ func profileCommand(_ arguments: ArraySlice<String>) {
     do {
         let asked = try ProfileArguments(Array(arguments))
         let project = try Project.load(root: absolute(asked.projectDirectory))
-        let job = try ProfileJob(asked) { print($0); fflush(stdout) }
+        let job = try ProfileJob(asked, warn: { FileHandle.standardError.write(Data("\($0)\n".utf8)) }) { print($0); fflush(stdout) }
         let work = Task {
             exit(await job.run {
                 log("Building \(project.config.name) (\(asked.release ? "optimized" : "debug"))")
@@ -23,8 +23,8 @@ func profileCommand(_ arguments: ArraySlice<String>) {
                 guard let artifact = build.artifact else {
                     throw ProfileFileError("The host did not build. \(build.command)\n\(build.result.output.suffix(4000))")
                 }
-                async let toolchain = firstLine(["xcrun", "swift", "--version"])
-                async let commit = firstLine(["git", "describe", "--always", "--dirty", "--abbrev=12", "--exclude=*"], in: project.root)
+                async let toolchain = try? Toolchain.current().swift
+                async let commit = project.revision()
                 return try await HostLauncher(toolchain: toolchain, commit: commit).launch(artifact)
             })
         }
@@ -46,12 +46,5 @@ func profileCommand(_ arguments: ArraySlice<String>) {
         FileHandle.standardError.write(Data("\(error)\n\nRun uilens profile --help for the options.\n".utf8))
         exit(ProfileJob.Exit.usage)
     }
-}
-
-/// What a tool prints first, or nil when it is missing or fails: a project need not be a Git checkout.
-private func firstLine(_ command: [String], in directory: URL? = nil) async -> String? {
-    let result = await Command.run(command, in: directory)
-    guard result.succeeded else { return nil }
-    return result.output.split(separator: "\n").first { !$0.hasPrefix("warning:") }.map(String.init)
 }
 #endif

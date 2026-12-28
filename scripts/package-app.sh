@@ -60,6 +60,7 @@ printf 'APPL????' > "$app/Contents/PkgInfo"
 swift "$repo/packaging/icon.swift" "$work/AppIcon.iconset"
 iconutil -c icns "$work/AppIcon.iconset" -o "$app/Contents/Resources/AppIcon.icns"
 "$repo/scripts/make-sdk.sh" "$app/Contents/Resources/SDK"
+cp "$repo/LICENSE" "$app/Contents/Resources/Licenses/UILens.txt"
 cp "$app/Contents/Resources/SDK/Vendor/pixel-diff/LICENSE" "$app/Contents/Resources/Licenses/pixel-diff.txt"
 
 # Reported, not fatal: a path left in a dependency tells where the build ran, and breaks nothing.

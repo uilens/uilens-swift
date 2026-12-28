@@ -42,7 +42,7 @@ The desktop listens on a Unix domain socket and starts the host as its child.
 | Caller identity | Audit token, code signature (hosts are ad-hoc signed) | Peer uid from the kernel, one-time token |
 | Independently testable | Needs launchd | A socket pair in a unit test |
 
-Decision: Unix domain sockets. The socket lies in a directory only the user can enter (`0700`) and is removed when the host leaves. The desktop accepts a peer only if the kernel reports the same uid and the first message carries the one-time token the desktop put into that host's environment (`UILENS_SOCKET`, `UILENS_TOKEN`). The token is not an argument, because `ps` shows arguments. One socket serves one host of one project, so no project sees another. There is no network listener.
+Decision: Unix domain sockets. The socket lies in a directory only the user can enter (`0700`) and is removed as soon as that host has joined. The desktop accepts a peer only if the kernel reports the same uid and the first message carries the one-time token the desktop put into that host's environment (`UILENS_SOCKET`, `UILENS_TOKEN`). The token is not an argument, because `ps` shows arguments. One socket serves one host of one project, so no project sees another. There is no network listener.
 
 Limits of this protection: another process of the same user can already read that user's files and debug that user's processes; the token does not defend against it.
 
@@ -71,12 +71,48 @@ sequenceDiagram
 - **Versions.** Another major version is refused with the command that fixes it. For another minor version both sides use the lower one. An unknown message type is answered with `unsupported`; an unknown capability is ignored.
 - **IDs.** Stories are named by `StoryId`, tests by `TestId`, as in `index.json` schema 1. The catalog message carries the exact file bytes, so one reader validates both.
 - **Failures.** `failure {code, message}`. A frame that is empty, too large or unreadable closes the connection, since the next boundary is unknown.
-- **Cancellation.** `cancel` names the request; the cancelled request still gets its own answer. Every request has a timeout on the desktop side.
-- **Trust.** The host runs project code: everything it sends is untrusted. The desktop bounds sizes, validates the index, and never evaluates or opens what a host names without the user asking.
+- **Cancellation.** `cancel` names the request; the cancelled request still gets its own answer: a cancelled profile sends a report of what it measured. Every request has a timeout on the desktop side.
+- **Trust.** The host runs project code: everything it sends is untrusted. The desktop bounds sizes, takes one catalog per connection, validates the index, leaves out stories it cannot show with a notice, and never evaluates or opens what a host names without the user asking.
+- **Builds.** Opening a project runs its build, package plugins and build scripts included, as Xcode does. Open only projects you trust. Packages are downloaded only after a click on Download Packages, which counts for one build. The versions downloaded that way are remembered, so another pinned version asks again.
 
 ## Interactive preview
 
-The interactive preview is a real window of the host process, which the desktop places and raises. The canvas of the desktop shows a still image of it, always labelled as one. macOS has no public API to embed another process's live view in a window, so the alpha does not pretend to.
+The interactive preview is a real window of the host process. The canvas of the desktop shows a still image of the story, always labelled as one, and *Interact in Preview Window* raises the window over the canvas. macOS has no public API to embed another process's live view in a window, so the alpha does not pretend to.
+
+- The host has no Dock icon and never takes the keyboard by itself. Its window floats above the desktop while the desktop is in front, and lies right above it in any other app.
+- After a rebuild an open window comes back at its place. After a crash it does not.
+- An iOS host shows its story in the Simulator; there is no window to raise.
+- While a story is measured, the host shows its window in front without activating itself, because macOS draws no frames for a hidden window. Afterwards the window is as it was. Behind the lock screen frames stay `unavailable`.
+
+## Projects and hosts in the desktop
+
+Each project has one session with its own host, socket, build, watcher and state. A project is built when it is first shown and stays connected until it is removed or the desktop quits. Opening a folder that is already open brings it to the front. A folder without `uilens.json` opens the connect window for it.
+
+| Path in `~/Library/Application Support/UILens` | Content |
+| --- | --- |
+| `projects.json` | The project list: folder, name, simulator, build configuration |
+| `projects/<id>/manager.json` | Selection, args, environment, variants |
+| `projects/<id>/status.json` | The last build (`ReloadStatus`); `hostPID` only while a host is connected |
+| `projects/<id>/index.json`, `apple-index.json` | The last catalog, after validation |
+| `projects/<id>/tests/`, `artifacts/` | Test catalog, runs, images |
+
+`<id>` is a hash of the folder's path. `UILENS_STATE_DIR` or `--state-dir` moves all of it.
+
+What keeps the last good host, story, args and environment:
+
+| Event | What happens |
+| --- | --- |
+| A file under `watch` is saved | The host target is built. The new host replaces the old one only after its catalog was accepted |
+| The build fails | The running host stays; the errors are shown with file and line |
+| The build is cancelled | The running host stays; the next change or *Build Again* builds |
+| Packages are missing | They are named; nothing is downloaded without *Download Packages* |
+| The host crashes | The last still images stay. It is started again, at most twice in a minute; then the reason and *Restart Host* are shown |
+| The host does not answer for 10 s | The desktop says so and stays usable |
+| The desktop quits | Hosts and compilers are stopped within 8 s |
+
+The project menu chooses a debug or an optimized host; a profile report records which one it measured. Tests are found only on request, because finding them builds them.
+
+Options for scripts, all after the executable: `--project <folder>`, `--select <story>`, `--simulator <udid>`, `--state-dir <folder>`, `--host <built host>` (used in place of a build) and `--snapshot <png>` (saves the window once the story is there, then quits).
 
 ## `uilens.json`
 

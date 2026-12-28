@@ -43,11 +43,18 @@ public struct StatusLineView: View {
     public init(state: ManagerState, reload: ReloadStatus?) { (self.state, self.reload) = (state, reload) }
 
     public var body: some View {
-        // On a phone the line is wider than the screen; scroll it rather than truncate every item.
-        ViewThatFits(in: .horizontal) {
+        Group {
+            #if os(macOS)
             line
-            ScrollView(.horizontal, showsIndicators: false) { line }
+            #else
+            // On a phone the line is wider than the screen; scroll it rather than truncate every item.
+            ViewThatFits(in: .horizontal) {
+                line
+                ScrollView(.horizontal, showsIndicators: false) { line }
+            }
+            #endif
         }
+        .lineLimit(1)
         .font(ManagerType.caption)
         .foregroundStyle(ManagerColors.textSecondary)
         .padding(.horizontal, 12).padding(.vertical, 4)
@@ -61,18 +68,17 @@ public struct StatusLineView: View {
                 Text("Render \(ms(last)) · median \(ms(median)) of \(t.samples.count)" + (t.overBudget ? " · over the 100 ms budget" : ""))
                     .accessibilityIdentifier("uilens.status.render")
             } else {
-                Text("Mode A: change a control to measure render time").lineLimit(1).fixedSize()
+                Text("Mode A: change a control to measure render time")
             }
             Divider().frame(height: 12)
-            Text("\(state.registry.stories.count) stories")
+            Text(state.registry.stories.count == 1 ? "1 story" : "\(state.registry.stories.count) stories").fixedSize()
             if let reload {
                 Divider().frame(height: 12)
                 Label(reloadText(reload), systemImage: reloadIcon(reload.phase))
                     .foregroundStyle(reload.phase == .failed ? ManagerColors.statusError : ManagerColors.textSecondary)
-                    .lineLimit(1).fixedSize()
                     .accessibilityIdentifier("uilens.status.reload")
                 if let controller = state.reloadController {
-                    ReloadButtons(controller: controller, building: reload.phase == .building)
+                    ReloadButtons(controller: controller, building: reload.phase == .building).fixedSize()
                 }
             }
             Spacer()

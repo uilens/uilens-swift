@@ -15,7 +15,9 @@ public struct MetricSummary: Hashable, Sendable, Identifiable {
         if series.availability.hasValues {
             distribution = Distribution(series.measured)
             if distribution == nil {
-                missing = series.samples.isEmpty ? "The run ended before the first sample" : "The run ended during warm-up"
+                missing = if series.samples.isEmpty { "The run ended before the first sample" }
+                    else if series.samples.allSatisfy(\.warmup) { "The run ended during warm-up" }
+                    else { "Only the cold start was measured; measure more iterations" }
             }
         } else {
             missing = series.availability.reason ?? "No reason given"

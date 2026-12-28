@@ -7,13 +7,16 @@ import UILensProtocol
 /// Connects a project: choose a folder, look at what was found and what would be written, write it,
 /// build the preview host.
 struct NewProjectView: View {
+    var folder: URL?
     /// Gets the project's folder once it has a `uilens.json`.
     var onDone: (URL) -> Void
     @State private var flow: OnboardingFlow
     @State private var isChoosing = false
+    @Environment(\.dismiss) private var dismiss
 
-    init(onDone: @escaping (URL) -> Void) { self.init(flow: OnboardingFlow(), onDone: onDone) }
-    init(flow: OnboardingFlow, onDone: @escaping (URL) -> Void) { (self.onDone, _flow) = (onDone, State(initialValue: flow)) }
+    init(folder: URL? = nil, flow: OnboardingFlow = OnboardingFlow(), onDone: @escaping (URL) -> Void) {
+        (self.folder, self.onDone, _flow) = (folder, onDone, State(initialValue: flow))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -30,6 +33,7 @@ struct NewProjectView: View {
             flow.choose(url)
             return true
         }
+        .task(id: folder) { if let folder, !flow.isWorking { flow.choose(folder) } }
         .onDisappear { flow.reset() }
     }
 
@@ -65,6 +69,7 @@ struct NewProjectView: View {
     @ViewBuilder private var buttons: some View {
         if flow.phase != .choosing, !flow.isWorking { Button("Another Folder…") { isChoosing = true } }
         Spacer()
+        if !flow.isWorking { Button("Close") { dismiss() }.keyboardShortcut(.cancelAction) }
         if flow.needsDownload { Button("Download Packages") { flow.allowDownloads() }.help("Downloads the packages listed above") }
         switch flow.phase {
         case .reviewing, .applying:

@@ -14,6 +14,8 @@ public final class SocketChannel: HostChannel, @unchecked Sendable {
     /// An event is a status line or a callback. Only the catalog may be larger.
     static let maxEvent = 256 * 1024
     static let maxWaitingEvents = 1024
+    /// A failure is shown to a person as it is.
+    static let maxFailure = 4096
 
     public let hello: Hello
     public let welcome: Welcome
@@ -32,6 +34,7 @@ public final class SocketChannel: HostChannel, @unchecked Sendable {
     private var waiting: [UInt64: Waiting] = [:]
     private var ended: WireFailure?
     private var closing: Task<Void, Never>?
+    private var hasCatalog = false
     private let gone: AsyncStream<Never>
     private let markGone: AsyncStream<Never>.Continuation
 
@@ -62,16 +65,20 @@ public final class SocketChannel: HostChannel, @unchecked Sendable {
             }
             // An answer nobody waits for any more belongs to a request that was cancelled or timed out.
             switch envelope.message {
-            case .failure(let failure): found?.deliver(.failure(failure))
+            case .failure(let failure): found?.deliver(.failure(WireFailure(failure.code, String(failure.message.prefix(Self.maxFailure)))))
             case .unknown(let type): found?.deliver(.failure(WireFailure(.unsupported, "The host answered with \"\(type)\", which this desktop does not know")))
             default: found?.deliver(.success(envelope.message))
             }
             return
         }
         switch envelope.message {
-        case .catalog, .failure:
+        case .catalog:
+            guard lock.withLock({ defer { hasCatalog = true }; return !hasCatalog }) else {
+                connection.end(WireFailure(.malformed, "The host sent a second catalog"))
+                return
+            }
             yieldEvent.yield(envelope.message)
-        case .storyStatus, .action, .log:
+        case .failure, .storyStatus, .action, .log:
             guard bytes <= Self.maxEvent else {
                 connection.end(WireFailure(.malformed, "The host sent a \(envelope.message.type) of \(bytes) bytes; \(Self.maxEvent) are allowed"))
                 return

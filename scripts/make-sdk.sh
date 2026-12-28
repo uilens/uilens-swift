@@ -21,6 +21,7 @@ version="$("$repo/scripts/version.sh")"
 protocol="$("$repo/scripts/version.sh" --protocol)"
 
 cp "$repo/packaging/sdk/Package.swift" "$out/Package.swift"
+cp "$repo/LICENSE" "$out/LICENSE"
 targets="$(sed -n 's/^        \.target(name: "\([A-Za-z]*\)".*/\1/p' "$out/Package.swift")"
 [ -n "$targets" ] || fail "no targets in packaging/sdk/Package.swift"
 for target in $targets; do

@@ -8,7 +8,7 @@ import UILensRuntime
 /// All times are binary fractions, so expected values are exact.
 @MainActor
 final class ScriptedSystem: ProfileSystem {
-    static let refresh = 1.0 / 128, layout = 1.0 / 1024, commit = 1.0 / 512
+    static let refresh = 1.0 / 128, layout = 1.0 / 1024, commit = 1.0 / 512, turn = 1.0 / 2048
 
     private(set) var now = 0.0
     var onLayout: ((Double) -> Void)?
@@ -23,7 +23,7 @@ final class ScriptedSystem: ProfileSystem {
     }
     private(set) var isRunning = false
 
-    /// Called with the number of the commit that is waited for, from 1.
+    /// Called with the number of the commit or turn that is waited for, from 1.
     var beforeCommit: (Int) -> Void = { _ in }
     var losesCommits = false, isVisible = true
     var usages: ProcessUsage? = ProcessUsage(cpuSeconds: 0, footprintBytes: 1000)
@@ -32,13 +32,13 @@ final class ScriptedSystem: ProfileSystem {
     func start() { isRunning = true }
     func stop() { isRunning = false }
 
-    func commit(of view: (() -> NativeView?)?, until: Double) async -> Double? {
+    func commit(of view: @escaping () -> NativeView?, until: Double) async -> Double? {
         commits += 1
         beforeCommit(commits)
         // A real wait lets other work of the main actor in.
         await Task.yield()
         guard !Task.isCancelled else { return nil }
-        guard !losesCommits, view == nil || view?() != nil, now + Self.commit < until else { pass(to: until); return nil }
+        guard !losesCommits, view() != nil, now + Self.commit < until else { pass(to: until); return nil }
         let start = now
         pass(to: start + Self.layout)
         onLayout?(now)
@@ -47,9 +47,19 @@ final class ScriptedSystem: ProfileSystem {
         return now
     }
 
+    func turnEnd(until: Double) async -> Double? {
+        commits += 1
+        beforeCommit(commits)
+        guard !Task.isCancelled else { return nil }
+        pass(to: now + Self.turn)
+        return now
+    }
+
     func refresh(after time: Double, until: Double) async -> Double? {
         guard !Task.isCancelled else { return nil }
         if isVisible, let seen = refreshes.first(where: { $0.shown >= time }) { return seen.shown }
+        // As in a real run, the window is known only from a story shown in it.
+        guard commits > 0 else { pass(to: until); return nil }
         let next = (max(time, now.nextUp) / Self.refresh).rounded(.up) * Self.refresh
         guard isVisible, next <= until else { pass(to: until); return nil }
         pass(to: next)
@@ -89,6 +99,7 @@ final class ScriptedSurface: ProfileSurface {
     private(set) var instances: [StoryInstance] = []
     private(set) var hostView: NativeView?
     private(set) var mounts = 0
+    private(set) var mountedAt: [Double] = []
 
     init(_ system: ScriptedSystem) {
         self.system = system
@@ -105,6 +116,7 @@ final class ScriptedSurface: ProfileSurface {
         return instance
     }
     func mount(_ instance: StoryInstance) {
+        mountedAt.append(system.now)
         system.block(mountCost)
         mounts += 1
         hostView = NativeView()

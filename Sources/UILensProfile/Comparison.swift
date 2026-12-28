@@ -44,7 +44,7 @@ public struct ProfileComparison: Hashable, Sendable {
 
     public init(baseline: ProfileReport, candidate: ProfileReport) {
         warnings = Self.warnings(baseline, candidate)
-        let old = Dictionary(uniqueKeysWithValues: baseline.summaries.map { ($0.id, $0) })
+        let old = Dictionary(baseline.summaries.map { ($0.id, $0) }) { first, _ in first }
         let new = candidate.summaries
         let added = Set(new.map(\.id))
         changes = new.map { Self.change(old[$0.id], $0) }
@@ -111,6 +111,6 @@ public struct ProfileComparison: Hashable, Sendable {
     }
     private static func describe(_ e: StoryEnvironment) -> String {
         [e.appearance.rawValue, e.localeIdentifier, e.dynamicTypeSize, e.rightToLeft ? "right to left" : nil, e.reduceMotion ? "reduced motion" : nil,
-         "clock \(Int(e.now.timeIntervalSince1970))"].compactMap { $0 }.joined(separator: ", ")
+         "clock \(e.now.timeIntervalSince1970)"].compactMap { $0 }.joined(separator: ", ")
     }
 }

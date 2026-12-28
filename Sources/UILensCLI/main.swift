@@ -42,6 +42,7 @@ Options:
 
   uilens test [dir] [test options]
       The tests of the preview target that uilens.json names. An iOS one needs --simulator <udid>.
+      --resolve allows downloading the packages it depends on.
   uilens test --package <dir> [test options]
   uilens test --project <App.xcodeproj> --scheme <name> --simulator <udid> [test options]
       Runs tests once through the probe and prints the results; the exit status says if any failed.
@@ -142,29 +143,12 @@ func makeWatcher(_ o: Options, gate: BuildGate) throws -> (ReloadWatcher, [Strin
 }
 
 /// The tests `uilens.json` names, with that project's goldens and artifacts.
-func projectTests(_ o: Options) throws -> (any TestSource, RunOptions) {
+func projectTests(_ o: Options) async throws -> (any TestSource, RunOptions) {
     let project = try Project.load(root: absolute(o.directory ?? "."))
-    let builder = UILensProject.HostBuilder(project: project)
-    let source: any TestSource, directory: URL
-    switch project.config.host {
-    case .swiftPM(let path, _):
-        let package = try project.resolve(path)
-        var tests = SwiftPMTests(package: package)
-        // A directory of its own: SwiftPM locks one, and a test run must not hold up a host build.
-        tests.options = ["--scratch-path", builder.buildDirectory.appendingPathComponent("tests").path]
-        (source, directory) = (tests, package)
-    case .xcode(let path, let scheme, let platform, _, _):
-        let container = try project.resolve(path), derived = builder.buildDirectory.appendingPathComponent("DerivedData")
-        directory = container.deletingLastPathComponent()
-        if platform == .macOS {
-            source = XcodeTests(macProject: container, scheme: scheme, derivedData: derived)
-        } else {
-            guard let simulator = o.one("test-simulator") ?? o.one("simulator") else { throw WatchError("The tests of \(project.config.name) run in the iOS Simulator. Pass --simulator <udid>") }
-            source = XcodeTests(project: container, scheme: scheme, simulator: simulator, derivedData: derived)
-        }
-    }
-    let goldens = try project.config.goldens.map { try project.resolve($0) } ?? directory.appendingPathComponent("Goldens")
-    return (source, runOptions(o, goldens: goldens, artifacts: project.root.appendingPathComponent(".uilens/artifacts")))
+    var builder = UILensProject.HostBuilder(project: project, simulator: o.one("test-simulator") ?? o.one("simulator"))
+    builder.resolves = o.flag("resolve")
+    let tests = try await builder.tests(onLine: log)
+    return (tests.source, runOptions(o, goldens: tests.goldens, artifacts: project.root.appendingPathComponent(".uilens/artifacts")))
 }
 
 let arguments = CommandLine.arguments.dropFirst()
@@ -218,20 +202,19 @@ func watch(_ arguments: ArraySlice<String>) {
 func test(_ arguments: ArraySlice<String>) {
     do {
         let options = try Options(arguments, directory: true)
-        let source: any TestSource, run: RunOptions
-        if options.one("package") == nil, options.one("project") == nil {
-            (source, run) = try projectTests(options)
-        } else {
-            let (named, directory) = try makeTestSource(options)
-            (source, run) = (named, runOptions(options, goldens: directory.appendingPathComponent("Goldens")))
-        }
+        // Started here and not in the task: a wrong option is reported as one.
+        let named = options.one("package") == nil && options.one("project") == nil ? nil : try makeTestSource(options)
         let events = options.one("events").map { absolute($0) }
-        Task {
-            let code = await TestCommand(source: source, options: run, events: events, list: options.flag("list"),
-                                         only: options.all("only").map(TestId.init), story: options.one("story")).run()
-            exit(code)
+        runCommand {
+            do {
+                let (source, run) = if let named { (named.0, runOptions(options, goldens: named.1.appendingPathComponent("Goldens"))) } else { try await projectTests(options) }
+                return await TestCommand(source: source, options: run, events: events, list: options.flag("list"),
+                                             only: options.all("only").map(TestId.init), story: options.one("story")).run()
+            } catch {
+                FileHandle.standardError.write(Data("\(error)\n".utf8))
+                return 64
+            }
         }
-        withExtendedLifetime(source) { while true { RunLoop.main.run() } }
     } catch {
         FileHandle.standardError.write(Data("\(error)\n".utf8))
         exit(64)

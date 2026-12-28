@@ -74,7 +74,9 @@ import UILensWatch
         try sandbox.write([example: "// changed\n", own: "// mine\n"])
         // The record lies in the project: a changed one must not turn into a tool for deleting files.
         let record = OnboardingRecord.path
-        try sandbox.write(["Kit/\(record)": try sandbox.read("Kit/\(record)").replacingOccurrences(of: "\"created\" : {", with: "\"created\" : {\n\"Package.swift\" : \"\(OnboardingRecord.hash(Fixture.package["Package.swift"]!))\",")])
+        try sandbox.write(["Kit/\(record)": try sandbox.read("Kit/\(record)").replacingOccurrences(of: "\"created\" : {", with: "\"created\" : {\n" + ["Package.swift", "UILensPreview/../Package.swift"].map { "\"\($0)\" : \"\(OnboardingRecord.hash(Fixture.package["Package.swift"]!))\"," }.joined())])
+        // Left by a test run.
+        try sandbox.write(["Kit/.uilens/artifacts/a.png": "", "Kit/.uilens/captures/b.png": ""])
         let plan = try OnboardingPlan.removal(root: sandbox.url.appendingPathComponent("Kit"))
         #expect(plan.notes.count == 2)
         try plan.apply()

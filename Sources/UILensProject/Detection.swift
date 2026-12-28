@@ -168,14 +168,15 @@ public struct ProjectDetector: Sendable {
             projects.append(try XcodeProject.load(candidate))
         }
         packages += projects.flatMap(\.localPackages)
-        let remote = projects.flatMap(\.remotePackages)
+        // Of everything Xcode opens with it, also what UILens does not read: xcodebuild resolves it all.
+        let remote = try await XcodeProject.closure(of: url).remote
         // Where the host build looks for them, so nothing is downloaded twice.
         let clones = HostBuilder.buildDirectory(of: root).appendingPathComponent("DerivedData/SourcePackages")
-        guard remote.isEmpty || allowsDownloads || FileManager.default.fileExists(atPath: clones.path) else {
+        guard remote.isEmpty || allowsDownloads else {
             throw ProjectError("\(url.lastPathComponent) uses packages that xcodebuild downloads before it answers anything:\n"
                 + remote.map { "  \($0)" }.joined(separator: "\n") + "\nTo allow that, run: uilens init --resolve", needsDownload: true)
         }
-        let options = remote.isEmpty ? [] : ["-clonedSourcePackagesDirPath", clones.path]
+        let options = ["-clonedSourcePackagesDirPath", clones.path]
         let schemes = try await XcodeProject.schemes(of: url, options: options)
 
         var sources: [PreviewSource] = []

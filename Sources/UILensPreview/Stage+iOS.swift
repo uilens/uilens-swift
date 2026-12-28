@@ -33,14 +33,19 @@ final class PreviewStage {
     func show(_ instance: StoryInstance?) {
         controller.rootView = StageContent(instance: instance)
         controller.view.invalidateIntrinsicContentSize()
-        controller.view.superview?.setNeedsLayout()
     }
 
     var contentSize: CGSize { controller.sizeThatFits(in: CGSize(width: CGFloat.infinity, height: .infinity)) }
     var scale: Double { controller.traitCollection.displayScale }
     func place(_ placement: UILensProtocol.WindowPlacement) {}
+    /// The host is the app in front of the simulator, so its story is always on screen.
+    func beginMeasuring() async {}
+    func endMeasuring() {}
 
     func commit() async {
+        // The controller around the story gives it its frame, and does not learn of a new size by itself.
+        controller.parent?.view.setNeedsLayout()
+        controller.parent?.view.layoutIfNeeded()
         controller.view.layoutIfNeeded()
         CATransaction.flush()
         await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
@@ -51,7 +56,6 @@ final class PreviewStage {
             await commit()
             try? await Task.sleep(for: .milliseconds(16))
         }
-        controller.view.superview?.layoutIfNeeded()
     }
 
     func capture() throws(WireFailure) -> Data {

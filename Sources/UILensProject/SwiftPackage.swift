@@ -42,7 +42,7 @@ public struct SwiftPackage: Hashable, Sendable {
         // Without a scratch directory of its own SwiftPM would create .build in the package. Always the
         // same one, because SwiftPM leaves a lock file behind for every name.
         let scratch = HostBuilder.cache.appendingPathComponent("manifests/\(Project.id(for: directory))")
-        let result = await Command.run(["swift", "package", "--package-path", directory.path, "--scratch-path", scratch.path,
+        let result = await Command.run(["xcrun", "swift", "package", "--package-path", directory.path, "--scratch-path", scratch.path,
                                         "--disable-automatic-resolution", "describe", "--type", "json"])
         guard result.succeeded else {
             let located = DiagnosticParser.errors(in: result.output).map { "\($0.file):\($0.line): \($0.message)" }

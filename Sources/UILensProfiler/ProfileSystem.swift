@@ -32,9 +32,11 @@ protocol ProfileSystem: AnyObject {
     func start()
     func stop()
     /// Waits until the changes made so far were laid out and committed, and returns when that was.
-    /// `view` is asked until it has an answer, since a surface may mount in a later turn; pass nil
-    /// when there is no story. Nil at `until`, or when the task is cancelled.
-    func commit(of view: (() -> NativeView?)?, until: Double) async -> Double?
+    /// `view` is asked until it has an answer, since a surface may mount in a later turn. Nil at
+    /// `until`, or when the task is cancelled.
+    func commit(of view: @escaping () -> NativeView?, until: Double) async -> Double?
+    /// Waits until the main thread is back in its run loop. Nil at `until`, or when cancelled.
+    func turnEnd(until: Double) async -> Double?
     /// The first display refresh at or after `time`. Nil at `until`, when cancelled, or while the
     /// window is not visible.
     func refresh(after time: Double, until: Double) async -> Double?

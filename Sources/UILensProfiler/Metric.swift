@@ -32,7 +32,7 @@ struct Metric {
                "From the call that shows the story to the first main-queue turn after the commit",
                .estimated("The earliest moment the main thread could take an input event. Work the story starts later, such as loading in a task, is not waited for")),
         Metric(.mountTeardown, "Teardown", .milliseconds, "mount.teardown",
-               "From the call that removes the story to the first run-loop boundary after the window was laid out without it", runLoop),
+               "From the call that removes the story until the main thread is back in its run loop: taking the views out, freeing them and the instance. The empty window is drawn later"),
     ]
 
     static let update: [Metric] = [

@@ -15,12 +15,14 @@ public struct Toolchain: Hashable, Sendable {
     public var identity: String { [swift, compiler, xcode ?? "no Xcode"].joined(separator: "\n") }
 
     public static func current() async throws(ProjectError) -> Toolchain {
-        async let version = Command.run(["swift", "--version"])
+        // Through xcrun everywhere: a `swift` earlier in PATH, such as a version manager's, is one the
+        // terminal finds and an application started from Finder does not.
+        async let version = Command.run(["xcrun", "swift", "--version"])
         async let path = Command.run(["xcrun", "--find", "swiftc"])
         async let xcodebuild = Command.run(["xcodebuild", "-version"])
         let (swift, compiler, xcode) = await (version, path, xcodebuild)
         guard swift.succeeded, let line = swift.output.split(separator: "\n").first(where: { $0.contains("Swift version") }) else {
-            throw ProjectError("No Swift compiler. Install Xcode 16 or newer, open it once, then run: xcode-select -p")
+            throw ProjectError("No usable Swift compiler. Install Xcode 16 or newer and open it once; xcode-select -p shows which one is selected.\n\(swift.output.suffix(1000))")
         }
         let toolchain = Toolchain(swift: String(line), compiler: compiler.output.trimmingCharacters(in: .whitespacesAndNewlines),
                                   xcode: xcode.succeeded ? xcode.output.split(separator: "\n").joined(separator: ", ") : nil)

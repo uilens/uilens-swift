@@ -47,7 +47,7 @@ public enum Doctor {
         do throws(ProjectError) {
             let project = try Project.load(root: root)
             add("Project", .passed, "\(project.config.name), \(project.root.path)")
-            let host: String, resolved: String
+            let host: String
             switch project.config.host {
             case .swiftPM(let path, let product):
                 try HostBuilder.check(product, "product")
@@ -55,12 +55,12 @@ public enum Doctor {
                 guard package.products.contains(where: { $0.name == product && !$0.isLibrary }) else {
                     throw ProjectError("\(package.directory.path) has no executable product \(product). It has: \(package.products.map(\.name).joined(separator: ", "))")
                 }
-                (host, resolved) = ("\(product) in \(path)", "build/workspace-state.json")
+                host = "\(product) in \(path)"
             case .xcode(let path, let scheme, let platform, _, _):
                 try toolchain?.requireXcode()
                 let container = try project.resolve(path)
                 guard FileManager.default.fileExists(atPath: container.path) else { throw ProjectError("\(container.path) does not exist") }
-                (host, resolved) = ("\(scheme) in \(path), \(platform.rawValue)", "DerivedData/SourcePackages/workspace-state.json")
+                host = "\(scheme) in \(path), \(platform.rawValue)"
             }
             add("Preview host", .passed, host)
             for path in project.config.watch where !FileManager.default.fileExists(atPath: try project.resolve(path).path) {
@@ -73,10 +73,12 @@ public enum Doctor {
             } else { add("SDK copy", .warning, "none yet; the next build makes it") }
 
             let directory = HostBuilder.buildDirectory(of: project.root)
-            let remote = try await HostBuilder(project: project).dependencies().remote
+            // Any simulator: it decides nothing about packages, but an iOS host is not described without one.
+            let builder = HostBuilder(project: project, simulator: UUID().uuidString)
+            let remote = try await builder.dependencies().remote
             if !remote.isEmpty {
-                let ready = FileManager.default.fileExists(atPath: directory.appendingPathComponent(resolved).path)
-                add("Dependencies", ready ? .passed : .warning, ready ? "downloaded" : "not downloaded: \(remote.joined(separator: ", "))", ready ? nil : "uilens build --resolve")
+                let ready = builder.hasDownloaded(remote, for: try builder.prepare(.debug))
+                add("Dependencies", ready ? .passed : .warning, ready ? "downloaded" : "not downloaded in the versions asked for: \(remote.joined(separator: ", "))", ready ? nil : "uilens build --resolve")
             }
             let records = ((try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "json" }.compactMap(BuildRecord.load)
             add("Last build", records.isEmpty ? .warning : .passed, records.isEmpty ? "none" : records.map { "\($0.inputs.configuration): \($0.isIntact ? $0.artifact.path : "missing or changed, will be built again")" }.joined(separator: "; "),

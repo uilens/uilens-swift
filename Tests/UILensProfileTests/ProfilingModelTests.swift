@@ -124,6 +124,11 @@ import UILensProtocol
         }
     }
 
+    @Test func aRangeNoIntHoldsSuggestsNothing() throws {
+        for (lo, hi) in [(0, 1e300), (-1e300, 0), (0.5, 9)] {
+            #expect(ProfilingSetup.suggestedValues(for: try ArgSpec(name: "a", type: .integer, control: .range(min: lo, max: hi, step: 1))) == "")
+        }
+    }
     @Test func baselineAndBudgets() async throws {
         let folder = try TemporaryFolder(), client = ScriptedClient([.report(Fixture.full())]), model = await model(client)
         model.start(selection, args: [])

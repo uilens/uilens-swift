@@ -36,7 +36,7 @@ import AppKit
 
 /// Shows `view` in a small window that never takes the keyboard. Close it when done.
 @MainActor
-public func openFixtureWindow(showing view: NSView) -> NSWindow {
+public func openFixtureWindow(showing view: NSView) async -> NSWindow {
     NSApplication.shared.setActivationPolicy(.accessory)
     let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 800, height: 600)
     let window = NSPanel(contentRect: NSRect(x: screen.maxX - 340, y: screen.minY + 20, width: 320, height: 200),
@@ -48,15 +48,12 @@ public func openFixtureWindow(showing view: NSView) -> NSWindow {
     window.level = .floating
     window.contentView = view
     window.orderFrontRegardless()
-    // The window server says that a window is visible with an event, and a test process has nobody
-    // who handles events.
-    if !NSApplication.shared.isRunning { NSApplication.shared.finishLaunching() }
+    // The window server says with an event that the window can be seen, and never does on a locked
+    // screen. Only a running application handles events. A test process must not try: AppKit ends
+    // its wait for an event by stopping the run loop, and that can stop the process's own one, which
+    // ends the tests early with exit code 0.
     let end = Date(timeIntervalSinceNow: 1)
-    while !window.occlusionState.contains(.visible), Date() < end {
-        if let event = NSApplication.shared.nextEvent(matching: .any, until: Date(timeIntervalSinceNow: 0.01), inMode: .default, dequeue: true) {
-            NSApplication.shared.sendEvent(event)
-        }
-    }
+    while NSApplication.shared.isRunning, !window.occlusionState.contains(.visible), Date() < end { try? await Task.sleep(for: .milliseconds(10)) }
     return window
 }
 #else
@@ -85,5 +82,18 @@ public final class StoryContainerView: UIView {
         hosted?.removeFromParent()
         hosted = nil
     }
+}
+
+@MainActor
+public func openFixtureWindow(showing view: UIView) async -> UIWindow {
+    let scene = UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first!
+    let window = UIWindow(windowScene: scene)
+    let controller = UIViewController()
+    view.frame = controller.view.bounds
+    view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    controller.view.addSubview(view)
+    window.rootViewController = controller
+    window.isHidden = false
+    return window
 }
 #endif

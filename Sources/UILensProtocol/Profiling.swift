@@ -193,8 +193,9 @@ public struct MetricSeries: Hashable, Sendable, Codable {
         (self.availability, self.samples) = (availability, samples)
     }
 
-    /// The values a summary is made of: measured iterations only.
-    public var measured: [Double] { samples.filter { !$0.warmup }.map(\.value) }
+    /// The values a summary is made of: measured warm iterations only. Without a warm-up the first
+    /// measured one may be the cold start, which would decide the maximum by itself.
+    public var measured: [Double] { samples.filter { !$0.warmup && $0.temperature == .warm }.map(\.value) }
 }
 
 /// Something with a start and a length on the run's timeline, such as a main-thread stall.
