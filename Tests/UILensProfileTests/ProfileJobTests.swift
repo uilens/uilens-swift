@@ -110,6 +110,31 @@ import UILensProtocol
             #expect(throws: ProfileFileError.self) { try ProfileJob(arguments, warn: { _ in }) { _ in } }
         }
     }
+    @Test func rejectsCollidingReportPathsBeforeBuilding() throws {
+        let folder = try TemporaryFolder(), fm = FileManager.default
+        let output = folder.url.appendingPathComponent("out.json")
+        let baseline = folder.url.appendingPathComponent("baseline.json")
+        let budget = folder.url.appendingPathComponent("budget.json")
+        try ReportFile.json(Fixture.full()).write(to: baseline)
+        try Data(#"{"schemaVersion":1,"budgets":[]}"#.utf8).write(to: budget)
+        let alias = folder.url.appendingPathComponent("alias")
+        try fm.createSymbolicLink(at: alias, withDestinationURL: folder.url)
+        for flags in [
+            ["--output", output.path, "--csv", output.path],
+            ["--output", output.path, "--csv", alias.appendingPathComponent("out.json").path],
+            ["--output", baseline.path, "--compare", baseline.path],
+            ["--output", budget.path, "--budget", budget.path],
+            ["--output", output.path, "--csv", baseline.path, "--compare", baseline.path],
+            ["--output", output.path, "--csv", budget.path, "--budget", budget.path],
+        ] {
+            let args = try ProfileArguments(["--story", "a--b"] + flags)
+            #expect(throws: ProfileFileError.self) { try ProfileJob(args, warn: { _ in }) { _ in } }
+        }
+        #expect(!fm.fileExists(atPath: output.path))
+        #expect(try ReportFile.load(baseline) == Fixture.full())
+        #expect(try ProfileBudgets.load(budget).budgets.isEmpty)
+    }
+
     @Test func aFailedBuildAndACancelledOne() async throws {
         let folder = try TemporaryFolder(), lines = Lines()
         let job = try ProfileJob(try ProfileArguments(["--story", "a", "--output", folder.path("o.json")]), warn: { _ in }) { lines.add($0) }

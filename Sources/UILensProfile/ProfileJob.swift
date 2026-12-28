@@ -98,8 +98,26 @@ public struct ProfileJob: Sendable {
         (self.arguments, self.catalogTimeout, self.grace, self.warn, self.print) = (arguments, catalogTimeout, grace, warn, print)
         output = try Self.target(arguments.output)
         csv = if let path = arguments.csv { try Self.target(path) } else { nil }
+        let destinations = [("--output", output)] + (csv.map { [("--csv", $0)] } ?? [])
+        let inputs = [("--compare", arguments.compare), ("--budget", arguments.budget)].compactMap { flag, path in
+            path.map { (flag, URL(fileURLWithPath: $0)) }
+        }
+        for (index, destination) in destinations.enumerated() {
+            for other in Array(destinations.dropFirst(index + 1)) + inputs where Self.pathIdentity(destination.1) == Self.pathIdentity(other.1) {
+                throw ProfileFileError("\(destination.0) and \(other.0) must refer to different files")
+            }
+        }
         budgets = if let path = arguments.budget { try ProfileBudgets.load(URL(fileURLWithPath: path)) } else { nil }
         baseline = if let path = arguments.compare { try ReportFile.load(URL(fileURLWithPath: path)) } else { nil }
+    }
+
+    /// Resolve the parent even before a new destination exists, and respect the volume's case rules.
+    private static func pathIdentity(_ url: URL) -> String {
+        let standardized = url.standardizedFileURL
+        let parent = standardized.deletingLastPathComponent().resolvingSymlinksInPath()
+        let resolved = parent.appendingPathComponent(standardized.lastPathComponent).resolvingSymlinksInPath()
+        let caseSensitive = try? resolved.deletingLastPathComponent().resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]).volumeSupportsCaseSensitiveNames
+        return caseSensitive == false ? resolved.path.lowercased() : resolved.path
     }
 
     private static func target(_ path: String) throws(ProfileFileError) -> URL {
