@@ -16,6 +16,7 @@ Use the [implementation brief](../AGENT-PROMPT.md) as the detailed specification
 - [T8. Self catalog and expanded coverage](T8/task.md)
 - [T9. Prebuilt desktop, project onboarding and an alpha build](T9/task.md)
 - [T10. Profiling of stories](T10/task.md)
+- [T11. Desktop distribution and SDK integration](T11/task.md)
 
 ## Decisions
 

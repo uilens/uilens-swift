@@ -18,13 +18,15 @@ There are two ways to use it:
 
 ## UILens Desktop
 
-Build the application once (or, when there is a release, [install it](docs/install.md)):
+[Install a ready application](docs/install.md) once per Mac and follow the [integration runbook](docs/integration.md) for each project. The bundled CLI connects a separate preview host to the offline SwiftPM SDK. A [versioned source package](docs/integration.md#pin-a-source-release) is an option for teams maintaining their own preview manifest.
+
+Until a release is available, build one local candidate from this repository:
 
 ```bash
 scripts/package-app.sh
 ```
 
-Open `.build/package/UILens.app`, choose **New Project…** and pick the folder of a Swift package or an Xcode project. UILens shows every file it would write before it writes any. The same from a terminal, in your project:
+For the commands below, run `export PATH="$PWD/.build/package/UILens.app/Contents/Helpers:$PATH"` before changing directories. Open `.build/package/UILens.app`, choose **New Project…** and pick the folder of a Swift package or an Xcode project. UILens shows every file it would write before it writes any. The same from a terminal, in your project:
 
 ```bash
 uilens init

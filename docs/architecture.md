@@ -131,11 +131,12 @@ An Xcode host is `{ "kind": "xcode", "container": "App.xcodeproj", "scheme": "Ap
 
 ## The bundled SDK
 
-The desktop carries the UILens sources a preview target compiles against, so a project needs no network access and can never mismatch its desktop.
+The desktop carries the SwiftPM sources its preview host needs. Only the bundled SDK is self-contained. Customer dependencies and the [Git package](integration.md#pin-a-source-release) can require downloads.
 
 - Location: `UILens.app/Contents/Resources/SDK`; the CLI is `UILens.app/Contents/Helpers/uilens`. `UILENS_SDK` overrides the location; a CLI run from a source checkout uses that checkout.
 - Layout: a SwiftPM package named `UILensSwift` with the products `UILensPreview` and `UILensTesting`, pixel-diff vendored under `Vendor/pixel-diff`, and `sdk.json`: `{"version": "0.1.0-alpha.1", "protocol": "1.0", "sha256": "<hash of the file list and contents>"}`.
-- A project uses a copy in its ignored `.uilens/sdk/UILensSwift`, refreshed by `uilens init`, `open` and `build` when `sha256` differs. The hash is part of the build cache key.
+- A project uses a copy in its ignored `.uilens/sdk/UILensSwift`, refreshed by `uilens init`, `open` and `build` when `sha256` differs. The hash is part of the build cache key. It identifies the packaged inputs. UILens checks metadata format and protocol major, without rehashing installed files on every build.
+- If SDK lookup fails, a build can reuse an installed copy with valid metadata and a compatible protocol major. Check the log for the fallback warning. A protocol minor mismatch negotiates the lower minor. Match the app and SDK release for source compatibility too.
 
 ## Profiling
 

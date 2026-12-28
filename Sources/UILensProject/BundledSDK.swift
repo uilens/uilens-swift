@@ -88,7 +88,8 @@ public struct BundledSDK: Hashable, Sendable {
     static func installed(in root: URL) -> Info? {
         let copy = root.appendingPathComponent(PreviewTemplate.sdkPath)
         guard FileManager.default.fileExists(atPath: copy.appendingPathComponent(SwiftPackage.manifest).path) else { return nil }
-        return (try? Data(contentsOf: copy.appendingPathComponent(infoFile))).flatMap { try? JSONDecoder().decode(Info.self, from: $0) }
+        // A build can fall back to this copy when the desktop SDK is unavailable.
+        return try? info(in: copy)
     }
 
     /// Copies the SDK into the project unless this one is there already. True when it copied.
