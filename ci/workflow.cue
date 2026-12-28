@@ -54,7 +54,7 @@ workflows: ci: {
 			"timeout-minutes": 10
 			steps: [_checkout, _mise, {
 				name: "Workflows match ci/*.cue"
-				run:  "scripts/gen-ci.sh && test -z \"$(git status --porcelain .github/workflows)\""
+				run:  "python3 scripts/test-gen-ci.py && scripts/gen-ci.sh && test -z \"$(git status --porcelain .github/workflows)\""
 			}]
 		}
 
