@@ -81,7 +81,8 @@ public final class StoryScope {
     let args: ArgsState
     let log: ActionLog?
     private(set) var declared: [String] = []
-    private(set) var problems: [String] = []
+    var problems: [String] = []
+    let instrumentation = StoryInstrumentation()
 
     init(id: StoryId, args: ArgsState, log: ActionLog?, environment: StoryEnvironment) {
         (self.id, self.args, self.log, self.environment) = (id, args, log, environment)

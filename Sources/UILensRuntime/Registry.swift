@@ -70,7 +70,8 @@ public final class StoryRegistry {
         let specs = args.all.map(\.spec)
         let entry = try StoryEntry(meta: meta, name: story.name, tags: story.tags, state: state, args: specs, viewport: story.viewport)
         let defaults = Dictionary(uniqueKeysWithValues: args.all.map { ($0.spec.name, $0.defaultValue) })
-        let apple = AppleStoryInfo(id: entry.id, label: story.label, source: source, platforms: platforms, defaults: defaults, resource: resource)
+        let apple = AppleStoryInfo(id: entry.id, label: story.label, source: source, platforms: platforms, defaults: defaults, resource: resource,
+                                   interactions: scope.instrumentation.interactions.map(\.name))
         return RegisteredStory(entry: entry, apple: apple, story: story, problems: problems)
     }
 }
@@ -97,6 +98,8 @@ public final class StoryInstance {
     public let telemetry: RenderTelemetry
     public private(set) var content: (any StoryContent)?
     public private(set) var failure: String?
+    /// What the latest run of the body declared for the profiler.
+    @ObservationIgnored public private(set) var instrumentation = StoryInstrumentation()
     /// Changing it gives the hosted view a new identity: a fresh view or controller is created.
     public private(set) var generation = 0
     public var environment: StoryEnvironment {
@@ -117,6 +120,7 @@ public final class StoryInstance {
         do {
             let made = try registered.story.body(scope)
             args.retain(Set(scope.declared))
+            instrumentation = scope.instrumentation
             if scope.problems.isEmpty {
                 (content, failure) = (made, nil)
             } else {
