@@ -16,9 +16,12 @@ final class CatalogUITests: XCTestCase {
         inspector.tap()
         // The side tab is restored from the last session, which may have left Tests open.
         let controlsTab = app.segmentedControls.buttons["Controls"]
+        // A busy machine can lose a tap that comes while the app is still launching.
+        if !controlsTab.waitForExistence(timeout: 15) { inspector.tap() }
+        XCTAssertTrue(controlsTab.waitForExistence(timeout: 15), "the button opens the controls")
         // Tapped only when needed: a tap while the sheet is still sliding in can land outside it
         // and dismiss it.
-        if controlsTab.waitForExistence(timeout: 5), !controlsTab.isSelected { controlsTab.tap() }
+        if !controlsTab.isSelected { controlsTab.tap() }
         let resetAll = app.buttons["uilens.controls.resetAll"]
         if resetAll.waitForExistence(timeout: 5), resetAll.isEnabled { resetAll.tap() }
         XCTAssertTrue(app.staticTexts["Ada Lovelace"].waitForExistence(timeout: 5))

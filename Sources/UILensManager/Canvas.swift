@@ -222,6 +222,7 @@ public struct CanvasView: View {
                     pinch = 1
                 })
         }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { state.canvasFrame = $0 }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("uilens.canvas")
     }

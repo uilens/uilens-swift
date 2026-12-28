@@ -1,7 +1,8 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-// Development-only: stories for the existing DesignSystemKit and the catalog app that shows them.
+// Development-only: stories for the existing DesignSystemKit with the catalog app and the preview
+// host that show them.
 // Production code depends on DesignSystemKit alone and never sees this package.
 let package = Package(
     name: "DesignSystemStories",
@@ -9,6 +10,7 @@ let package = Package(
     products: [
         .library(name: "DesignSystemStories", targets: ["DesignSystemStories"]),
         .executable(name: "DesignSystemCatalog", targets: ["DesignSystemCatalog"]),
+        .executable(name: "DesignSystemPreview", targets: ["DesignSystemPreview"]),
     ],
     dependencies: [
         .package(name: "uilens-swift", path: "../../.."),
@@ -23,6 +25,11 @@ let package = Package(
         .executableTarget(name: "DesignSystemCatalog", dependencies: [
             "DesignSystemStories",
             .product(name: "UILensDesktop", package: "uilens-swift", condition: .when(platforms: [.macOS])),
+        ]),
+        // The host UILens Desktop builds and starts for this project (uilens.json).
+        .executableTarget(name: "DesignSystemPreview", dependencies: [
+            "DesignSystemStories",
+            .product(name: "UILensPreview", package: "uilens-swift"),
         ]),
         .testTarget(name: "DesignSystemStoriesTests", dependencies: [
             "DesignSystemStories",

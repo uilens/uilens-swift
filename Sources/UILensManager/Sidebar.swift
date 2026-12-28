@@ -44,7 +44,7 @@ struct CatalogRows: View {
         )) {
             ForEach(node.children) { CatalogRows(node: $0, state: state) }
             ForEach(node.stories, id: \.self) { id in
-                if let story = state.registry.story(id) { TreeRowView(story: story).tag(id) }
+                if let story = state.registry.story(id) { TreeRowView(story: story, platforms: state.registry.platforms).tag(id) }
             }
         } label: {
             HStack {
@@ -59,7 +59,8 @@ struct CatalogRows: View {
 /// One story row: name, state mark and toolkit badge (KMP `TreeRow`).
 public struct TreeRowView: View {
     let story: RegisteredStory
-    public init(story: RegisteredStory) { self.story = story }
+    let platforms: [ApplePlatform]
+    public init(story: RegisteredStory, platforms: [ApplePlatform] = ApplePlatform.current) { (self.story, self.platforms) = (story, platforms) }
     public var body: some View {
         HStack(spacing: 6) {
             Image(systemName: icon).foregroundStyle(story.problems.isEmpty ? ManagerColors.textSecondary : ManagerColors.statusError).frame(width: 14)
@@ -73,7 +74,7 @@ public struct TreeRowView: View {
 
     var icon: String {
         if !story.problems.isEmpty { return "exclamationmark.triangle" }
-        if !story.apple.platforms.contains(where: ApplePlatform.current.contains) { return "nosign" }
+        if !story.apple.platforms.contains(where: platforms.contains) { return "nosign" }
         return story.entry.viewport == nil ? "square.on.square" : "rectangle.inset.filled"
     }
 }
