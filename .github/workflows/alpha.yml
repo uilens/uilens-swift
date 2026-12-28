@@ -1,0 +1,39 @@
+# Generated from ci/*.cue by scripts/gen-ci.sh. Do not edit.
+name: Alpha candidate
+"on":
+  workflow_dispatch: {}
+  push:
+    tags:
+      - v*
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - name: The tag names the version in the sources
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(scripts/version.sh)"
+      - name: Package tests
+        run: swift test
+      - name: Generate the Xcode sample
+        run: mise exec -- xcodegen generate --spec Samples/XcodeApp/project.yml
+      - name: Release build carries no UILens code
+        run: scripts/check-release-isolation.sh
+      - name: Package UILens.app
+        run: scripts/package-app.sh
+      - name: The bundled SDK builds without a network
+        run: scripts/check-sdk.sh .build/package/UILens.app/Contents/Resources/SDK
+      - name: Packaged desktop end to end
+        run: scripts/e2e-desktop.sh --require-all
+      - name: Keep the candidate
+        uses: actions/upload-artifact@v7
+        with:
+          name: UILens-candidate
+          path: |-
+            .build/package/*.zip
+            .build/package/SHA256SUMS
+          if-no-files-found: error

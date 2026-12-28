@@ -183,7 +183,7 @@ import UILensTesting
 
 ### CI
 
-`.github/workflows/ci.yml` is generated from `ci/workflow.cue` by `scripts/gen-ci.sh`; edit the CUE file and commit both. Jobs run on free `macos-latest` runners with the tools `mise.toml` pins. The `generated` job fails when the YAML is out of date.
+`.github/workflows/*.yml` are generated from `ci/*.cue` by `scripts/gen-ci.sh`; edit the CUE files and commit both. Jobs run on free `macos-latest` runners with the tools `mise.toml` pins. The `generated` job fails when the YAML is out of date.
 
 ## Limitations
 
@@ -212,11 +212,14 @@ import UILensTesting
 | `Sources/UILensGoldens` | Golden comparison with pixel-diff (macOS) |
 | `Sources/UILensTestProbe` | Finds and runs tests (`swift test`, `xcodebuild`), serves the Tests panel |
 | `Sources/UILensManager/Tests*.swift` | The Tests panel and its model |
-| `ci/workflow.cue` | Source of `.github/workflows/ci.yml` |
+| `ci` | Source of `.github/workflows/*.yml` |
+| `packaging`, `scripts/package-app.sh` | `UILens.app` and the SDK it carries ([release](docs/release.md)) |
+| `Samples/CleanPackage`, `Samples/XcodeApp` | Ordinary projects without UILens, to try connecting one |
 | `Samples/DesignSystem/Kit` | Existing components that do not depend on UILens |
 | `Samples/DesignSystem/Stories` | Their stories and the `DesignSystemCatalog` app |
 | `Samples/DesignSystem/iOS` | UIKit framework, its stories, the iOS catalog app and its tests (xcodegen) |
 
+- [Install and remove UILens Desktop](docs/install.md)
 - [Implementation brief](AGENT-PROMPT.md)
 - [Milestones](plan/README.md)
 - [Parity with KMP](docs/parity.md)
