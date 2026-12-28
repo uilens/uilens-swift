@@ -92,6 +92,15 @@ struct ProfileRunTests {
         #expect(report.durationMillis >= 1000 && surface.hostView == nil)
     }
 
+    @Test func aLateFinalTeardownCannotReportSuccess() async throws {
+        system.beforeCommit = { [system] count in if count == 2 { system.block(0.25) } }
+        let report = try await run(request(warmup: 0, iterations: 1, timeoutMillis: 100))
+        #expect(report.outcome == .timedOut)
+        #expect(report.durationMillis >= 100)
+        #expect(report[.mountCreate].samples.count == 1)
+        #expect(surface.hostView == nil && !system.isRunning)
+    }
+
     @Test func aStoryThatBlocksPastTheTimeoutEndsWhenItReturns() async throws {
         let report = try await run(request("interactive", .interaction(name: "block"), timeoutMillis: 100))
         #expect(report.outcome == .timedOut)

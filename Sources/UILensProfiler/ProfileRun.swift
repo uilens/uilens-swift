@@ -95,6 +95,7 @@ final class ProfileRun {
             try checkpoint()
             guard recorder.count < ProfileReport.maxSamples else { throw full(after: iteration) }
             await alignToDisplay()
+            try checkpoint()
             recorder.beginIteration(iteration, temperature: iteration == 0 && isCold ? .cold : .warm, warmup: iteration < request.warmup)
             (longestTurn, busy, stalls, peak) = (0, 0, 0, 0)
             system.layoutPasses = 0
@@ -105,6 +106,8 @@ final class ProfileRun {
             try await body(iteration)
             finish(before)
             recorder.endIteration()
+            // A final callback may win the race with the timeout timer after the main thread returns.
+            try checkpoint()
             if system.now >= lastProgress + Self.progressEvery || iteration + 1 == total {
                 lastProgress = system.now
                 progress(iteration + 1, total)
@@ -121,7 +124,7 @@ final class ProfileRun {
     private func alignToDisplay() async {
         // Which window it is, and whether it can be seen, shows only with the first mount.
         guard isAligned, knowsWindow else { return }
-        isAligned = await system.refresh(after: system.now, until: system.now + 0.1) != nil
+        isAligned = await system.refresh(after: system.now, until: min(deadline, system.now + 0.1)) != nil
     }
 
     private func finish(_ before: ProcessUsage?) {
