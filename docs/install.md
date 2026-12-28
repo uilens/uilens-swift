@@ -14,18 +14,20 @@ The alpha is a ZIP with `UILens.app`: the desktop, the `uilens` command and the 
 
 ## Install
 
-1. Download the ZIP and `SHA256SUMS` into the same directory and compare them:
+1. Use a matching arm64 ZIP and `SHA256SUMS` from a trusted [release](https://github.com/uilens/uilens-swift/releases) when available. The first alpha is still a candidate. You can also [build locally](release.md#build-a-candidate) and use the pair from `.build/package`. In their directory run
 
    ```bash
    shasum -a 256 -c SHA256SUMS
    ```
 
-2. Unpack the ZIP and move `UILens.app` to `/Applications` or anywhere else; it does not depend on its place.
+2. Only continue on `OK`. Unpack the ZIP and move the complete `UILens.app` to `/Applications` or another location you control. Keep the helper and SDK inside it.
 3. Open it. macOS will stop it the first time; see below.
-4. Optional: call the command line tool by a short name.
+4. Add the bundled CLI to this shell. Adjust the path if you moved the app elsewhere.
 
    ```bash
-   sudo ln -s /Applications/UILens.app/Contents/Helpers/uilens /usr/local/bin/uilens
+   export PATH="/Applications/UILens.app/Contents/Helpers:$PATH"
+   command -v uilens
+   uilens --help
    ```
 
 ### The first start
@@ -44,7 +46,7 @@ Leave Gatekeeper on, and do not remove the quarantine mark by hand: the approval
 
 ## Connect a project
 
-Choose **New Project…** in UILens and pick its folder, drop the folder on that window, or run in the root of your project:
+Follow the [integration runbook](integration.md) for preflight, a real component and release checks. Choose **New Project…** in UILens and pick its folder, drop the folder on that window, or run in the root of your project:
 
 ```bash
 uilens init
@@ -64,7 +66,7 @@ From a project, before you delete the application: this shows what `init` added,
 uilens init --remove
 ```
 
-From the Mac: quit UILens, delete `UILens.app` and the link if you made one, then its builds of preview hosts, its saved state and what macOS keeps for the application. The first command lists them, the others remove them. `dev.uilens.preview.*` holds the window positions of generated Xcode preview hosts. The host of a Swift package keeps its own in `~/Library/Preferences/<Name>Preview.plist`, such as `CleanKitPreview.plist`; delete that one by hand. Some versions of the Swift compiler also keep expanded macros in `swift-generated-sources` in the temporary directory, for every project they build; those files are not UILens's to delete.
+From the Mac: quit UILens, delete `UILens.app` and remove any persistent PATH entry or link you created, then its builds of preview hosts, its saved state and what macOS keeps for the application. The first command lists them, the others remove them. `dev.uilens.preview.*` holds the window positions of generated Xcode preview hosts. The host of a Swift package keeps its own in `~/Library/Preferences/<Name>Preview.plist`, such as `CleanKitPreview.plist`; delete that one by hand. Some versions of the Swift compiler also keep expanded macros in `swift-generated-sources` in the temporary directory, for every project they build; those files are not UILens's to delete.
 
 ```bash
 ls -d ~/Library/*/io.github.uilens.desktop* ~/Library/Preferences/dev.uilens.preview.* ~/Library/Caches/UILens ~/Library/Application\ Support/UILens

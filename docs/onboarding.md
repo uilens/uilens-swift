@@ -91,6 +91,6 @@ They are built next to the host's build output, not in your project, and separat
 uilens init --remove
 ```
 
-It shows the diff first and deletes only files that are still exactly as generated, the lines it added to `.gitignore`, `.uilens/` and the build output of this project. It keeps, and names, what you changed or added, such as your stories or a `Package.resolved`.
+Save wanted captures and artifacts before removal. The command previews the generated file changes and removes unchanged generated files, its ignore entries, SDK copy, captures, artifacts, creation record and project build cache. It lists and keeps changed or added preview files such as stories and a `Package.resolved`.
 
-By hand: delete `uilens.json`, `UILensPreview/` and `.uilens/`, and the lines below `# UILens` in `.gitignore`.
+A clone may lack the ignored creation record. In that case follow the [manual rollback guidance](integration.md#recover-or-disconnect) and preserve any files the integration did not create.
