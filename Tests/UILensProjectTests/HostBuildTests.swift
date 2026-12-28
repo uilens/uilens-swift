@@ -165,6 +165,21 @@ import UILensWatch
         }
     }
 
+    @Test func renamingADirectoryLinkInvalidatesTheSourceFingerprint() throws {
+        let sandbox = try Sandbox(), fm = FileManager.default
+        let builder = try Fixture.hosted(in: sandbox)
+        try sandbox.write(["Shared/Deep/S.swift": "1"])
+        let sources = sandbox.url.appendingPathComponent("Kit/Sources/Kit")
+        let link = sources.appendingPathComponent("First")
+        try fm.createSymbolicLink(at: link, withDestinationURL: sandbox.url.appendingPathComponent("Shared"))
+        func inputs() throws -> BuildInputs {
+            try BuildInputs(project: builder.project, configuration: .debug, toolchain: "6.4", sdk: "a", packages: [])
+        }
+        let before = try inputs()
+        try fm.moveItem(at: link, to: sources.appendingPathComponent("Second"))
+        #expect(try inputs().changes(since: before) == ["sources"])
+    }
+
     @Test func testsRunWithoutWritingIntoTheProject() async throws {
         let sandbox = try Sandbox()
         let builder = try Fixture.hosted(in: sandbox)
